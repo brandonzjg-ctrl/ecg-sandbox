@@ -233,6 +233,7 @@
   const FS = 400;            // internal sample rate (Hz)
   const WINDOW = 6.0;        // seconds of trace visible on screen
   const CPR_RATE = 110;      // compression rate (per min) in CPR-only mode
+  const CPR_ROSC_CHANCE = 0.30;   // chance per compression of ROSC to bradycardia
 
   const RHYTHMS = {
     sinus: { label: 'Sinus', name: 'NORMAL SINUS RHYTHM', bpm: 72, color: '#3dff9e', spo2: 98, resp: 14, pr: '158', qrs: '88' },
@@ -396,6 +397,7 @@
   let cprStart = 0;      // simT when the current compression run began
   let cprPrev = 'sinus'; // rhythm to return to when leaving CPR mode
   let cprLastPh = 0;
+  let cprComp = 0;       // compressions delivered so far
 
   /* --------------------------- canvas sizing -------------------------- */
   let cssW = 800, cssH = 360;
@@ -1003,6 +1005,7 @@
     if (!cprMode || cprDown) return;
     cprStart = simT;
     cprLastPh = 0;
+    cprComp = 0;
     cprDown = true;
     updateCprUI();
     updateDom();
@@ -1013,6 +1016,19 @@
     cprDown = false;
     updateCprUI();
     updateDom();
+  }
+
+  function cprRosc() {
+    if (!cprMode) return;
+    cprMode = false;
+    cprDown = false;
+    document.body.classList.remove('cpr');
+    cprBtn.textContent = '\u{1FAC0} CPR mode';
+    cprBtn.classList.remove('on');
+    for (const k in chipEls) chipEls[k].disabled = false;
+    setRhythm('brady', { postShock: true });
+    updateDom();
+    flashMsg('ROSC — BRADYCARDIA AFTER CPR', '#5cc8ff');
   }
 
   function setCprMode(on) {
@@ -1260,7 +1276,12 @@
       shownHr += (target - shownHr) * Math.min(1, dt * (flatRhythm ? 9 : 3.2));
       if (cprMode && cprDown) {
         const cph = ((simT - cprStart) * CPR_RATE / 60) % 1;
-        if (cph < cprLastPh) pulseHeart(1);
+        if (cph < cprLastPh) {
+          pulseHeart(1);
+          cprComp++;
+          // each compression has a 30% chance of ROSC into bradycardia
+          if (Math.random() < CPR_ROSC_CHANCE) cprRosc();
+        }
         cprLastPh = cph;
       }
 
@@ -1414,10 +1435,10 @@
   // tiny test hook
   window.__ecg = {
     state: () => ({
-      rhythm, bpm, shownHr, paused, cprMode, cprDown, soundOn, shockT, postShock, shockKind: shockOutcome ? shockOutcome.kind : null, shockTo: shockOutcome ? (shockOutcome.to || null) : null, progT: Math.round(progT * 100) / 100, next: PROGRESS[rhythm] || null, patient: PATIENT_INFO[rhythm] || null,
+      rhythm, bpm, shownHr, paused, cprMode, cprDown, cprComp, cprRoscChance: CPR_ROSC_CHANCE, soundOn, shockT, postShock, shockKind: shockOutcome ? shockOutcome.kind : null, shockTo: shockOutcome ? (shockOutcome.to || null) : null, progT: Math.round(progT * 100) / 100, next: PROGRESS[rhythm] || null, patient: PATIENT_INFO[rhythm] || null,
       beats: beats.length, samples: samples.length, simT,
     }),
-    setRhythm, doShock, togglePause, setCprMode, startCprHold, endCprHold,
+    setRhythm, doShock, togglePause, setCprMode, startCprHold, endCprHold, cprRosc,
     trace: (n) => samples.slice(-(n || 600)).map((s) => [Math.round(s.t * 1000) / 1000, Math.round(s.v * 1000) / 1000]),
   };
 })();

@@ -14,7 +14,7 @@ A self-contained, single-file ECG monitor simulator — no build step, no depend
 - **Rate slider** — your chosen rate carries across rhythm changes.
 - **Patient State panel** — for each rhythm: consciousness, pulse, breathing, what it would feel like, and what to do. Unstable rhythms make the patient unconscious; arrest rhythms show no pulse / no breathing.
 - Optional beep tone (pitch follows SpO₂) and alarms; pause with Space.
-- **CPR mode** — flatline-only practice: locks the monitor on asystole, disables rhythm changes, rate and defibrillation, and adds a hold-to-compress control (button or Space). Compressions at 110/min draw as waves on the trace and generate a pulse; let go and it is flatline again.
+- **CPR mode** — flatline-only practice: locks the monitor on asystole, disables rhythm changes, rate and defibrillation, and adds a hold-to-compress control (button or Space). Compressions at 110/min draw as waves on the trace and generate a pulse; let go and it is flatline again. Each compression has a 30% chance of ROSC into bradycardia (flash `ROSC — BRADYCARDIA AFTER CPR`), which exits CPR mode and then recovers to sinus like post-shock bradycardia.
 - Fullscreen and compact responsive layouts.
 
 ## Disclaimer
