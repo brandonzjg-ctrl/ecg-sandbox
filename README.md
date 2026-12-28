@@ -1,0 +1,21 @@
+# ECG Sandbox
+
+A self-contained, single-file ECG monitor simulator — no build step, no dependencies. Open `index.html` in any browser.
+
+- **`index.html`** — windowed monitor with a **⛶ Fullscreen** link.
+- **`fullscreen.html`** — full-viewport monitor optimized for a second screen: **F** native fullscreen, **H** hides the controls dock, live clock.
+
+## Features
+
+- Scrolling Lead II trace at 25 mm/s with 1 mV calibration, ECG grid, and pulse-oximetry (pleth) waveform.
+- 16 rhythms: Sinus, Bradycardia, Tachycardia, SVT, ATach, AFlutter, AFib, STEMI, PVCs, Triplet runs, AV Fusion, VTach, Coarse VFib, Fine VFib, Asystole, and PEA (pulseless electrical activity).
+- Untreated rhythms deteriorate along a ladder every 5–12 seconds (e.g. sinus → tachycardia → SVT → … → VF → fine VF → asystole).
+- **Defibrillate** anywhere: VF/VT respond (ROSC → post-shock bradycardia → sinus), asystole and PEA are non-shockable, and a mis-aimed shock on an organised rhythm can make things worse.
+- **Rate slider** — your chosen rate carries across rhythm changes.
+- **Patient State panel** — for each rhythm: consciousness, pulse, breathing, what it would feel like, and what to do. Unstable rhythms make the patient unconscious; arrest rhythms show no pulse / no breathing.
+- Optional beep tone (pitch follows SpO₂) and alarms; pause with Space.
+- Fullscreen and compact responsive layouts.
+
+## Disclaimer
+
+This is an educational simulation for playing with ECG waveforms. It is not a medical device and must not be used for clinical decisions or training on real patients.

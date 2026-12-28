@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECG Sandbox — Fullscreen Monitor</title>
+<style>
+
+  :root{
+    --trace:#3dff9e;
+    --line:rgba(140,230,180,.14);
+    --panel:rgba(12,24,19,.78);
+    --text:#dcf5e8;
+    --muted:#7fa895;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%}
+  body{
+    background:#040907;
+    background-image:radial-gradient(1400px 800px at 50% -10%, #0d1f18 0%, #050a08 55%, #030605 100%);
+    color:var(--text);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  .fs{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+
+  header.top{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--line);flex:none}
+  .brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:800;letter-spacing:.18em;color:#eafff4;white-space:nowrap}
+  .brand small{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10.5px;font-weight:600;letter-spacing:.1em;color:#6e9482;margin-left:4px}
+  .livedot{width:9px;height:9px;border-radius:50%;background:var(--trace);box-shadow:0 0 12px var(--trace);animation:pulseDot 1.4s ease-in-out infinite;flex:none}
+  @keyframes pulseDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.75)}}
+  .status{margin-left:auto;font-size:12.5px;font-weight:800;letter-spacing:.12em;color:var(--trace);border:1px solid var(--trace);background:rgba(255,255,255,.03);border-radius:999px;padding:7px 14px;white-space:nowrap;text-shadow:0 0 14px var(--trace);transition:color .25s,border-color .25s}
+  .status.alert{animation:blink .85s steps(2,end) infinite}
+  @keyframes blink{50%{opacity:.3}}
+  .viewbtns{display:flex;align-items:center;gap:8px;margin-left:6px}
+  .clock{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;font-weight:600;letter-spacing:.06em;color:#8fb3a2;margin-right:6px;font-variant-numeric:tabular-nums}
+  .tbtn{appearance:none;cursor:pointer;font:inherit;font-size:12px;font-weight:700;color:#d6f2e3;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:9px;padding:8px 11px;transition:border-color .15s,background .15s;white-space:nowrap}
+  .tbtn:hover{border-color:rgba(160,240,200,.4);background:rgba(255,255,255,.07)}
+  a.tbtn{text-decoration:none;display:inline-flex;align-items:center}
+
+  main.stage{flex:1;display:flex;gap:10px;padding:10px;min-height:0}
+  .scope{position:relative;flex:1;min-width:0;border-radius:14px;overflow:hidden;border:1px solid rgba(140,230,180,.16);background:#07110d;box-shadow:inset 0 0 140px rgba(0,0,0,.62),0 12px 50px rgba(0,0,0,.4)}
+  #ecg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .alert{position:absolute;left:18px;top:18px;font-size:15px;font-weight:800;letter-spacing:.1em;background:rgba(255,50,70,.15);border:1px solid rgba(255,90,110,.55);color:#ffd9de;padding:9px 14px;border-radius:10px;display:none;animation:blink .9s steps(2,end) infinite;pointer-events:none;max-width:calc(100% - 36px)}
+  .alert.show{display:block}
+  .flash{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0}
+  .flash span{font-size:clamp(34px,5.6vw,92px);font-weight:900;letter-spacing:.09em;color:#ffe9a8;text-shadow:0 0 44px rgba(255,200,80,.85);text-align:center;padding:0 24px}
+  .flash.go{animation:flashGo 1.35s ease-out forwards}
+  @keyframes flashGo{0%{opacity:0;transform:scale(.84)}12%{opacity:1;transform:scale(1.04)}65%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.05)}}
+
+  aside.vitals{width:clamp(250px,22vw,370px);flex:none;display:flex;flex-direction:column;gap:10px;min-height:0}
+  .hrcard{position:relative;border-radius:16px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(16,32,26,.92),rgba(9,20,16,.92));padding:15px 18px 14px;overflow:hidden;flex:none}
+  .hrcard::after{content:'';position:absolute;inset:auto -30% -70% -30%;height:44%;background:radial-gradient(closest-side,var(--trace),transparent);opacity:.11;pointer-events:none}
+  .hlabel{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;letter-spacing:.18em;color:#84ab98}
+  .hlabel svg{width:17px;height:17px;color:var(--trace);transform-origin:center;filter:drop-shadow(0 0 7px var(--trace));flex:none}
+  .hnum{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(88px,10.5vw,168px);font-weight:800;letter-spacing:-.045em;line-height:.95;color:var(--trace);text-shadow:0 0 36px var(--trace);margin-top:6px;font-variant-numeric:tabular-nums}
+  .hunit{font-size:12px;letter-spacing:.26em;color:#7da392;margin-top:3px;font-weight:700}
+  #pleth{display:block;width:100%;height:clamp(46px,6.4vh,76px);margin-top:10px;background:rgba(0,0,0,.28);border-radius:9px;transition:opacity .3s}
+  .hrcard.flat .hnum{color:#7c8f85;text-shadow:none}
+  .hrcard.flat .hlabel svg{color:#7c8f85;filter:none}
+  .hrcard.flat #pleth{opacity:.5}
+  .tiles{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px;min-height:0}
+  .tile{border-radius:14px;border:1px solid var(--line);background:var(--panel);padding:10px 14px;display:flex;flex-direction:column;justify-content:center;gap:5px;min-height:0;overflow:hidden}
+  .tlabel{font-size:11px;font-weight:700;letter-spacing:.16em;color:#7a9f8d}
+  .tval{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(26px,2.5vw,42px);font-weight:700;color:#e7fff2;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.05}
+  .tval small{font-size:11px;color:#7a9f8d;font-weight:600;margin-left:3px;letter-spacing:.04em}
+  .tile.warn .tval{color:#ffb14d}
+  .tile.bad .tval{color:#ff5b6b}
+
+  footer.dock{flex:none;border-top:1px solid var(--line);padding:9px 18px 11px;display:flex;flex-direction:column;gap:9px;background:rgba(6,13,10,.6)}
+  body.nodock footer.dock{display:none}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{appearance:none;cursor:pointer;font:inherit;font-size:13px;font-weight:700;letter-spacing:.02em;color:#8fb3a2;background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:999px;padding:8px 14px;transition:color .15s,border-color .15s,background .15s,box-shadow .15s}
+  .chip:hover{color:#dff9ec;border-color:rgba(160,240,200,.35)}
+  .chip.active{color:var(--c);border-color:var(--c);background:rgba(255,255,255,.05);box-shadow:0 0 18px -4px var(--c)}
+  .row2{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .rate{display:flex;align-items:center;gap:10px;flex:1;min-width:280px}
+  .rate .lab{font-size:11px;font-weight:700;letter-spacing:.18em;color:#7a9f8d}
+  #bpm{flex:1;accent-color:var(--trace);height:26px;cursor:pointer;min-width:140px}
+  #bpm:disabled{opacity:.22;cursor:default}
+  #bpmval{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;font-weight:700;color:var(--trace);width:3.6ch;text-align:right}
+  .btns{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+  .btn{appearance:none;cursor:pointer;font:inherit;font-size:13px;font-weight:700;color:#dff7ea;background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:10px;padding:9px 14px;transition:border-color .15s,background .15s,color .15s;white-space:nowrap}
+  .btn:hover{border-color:rgba(160,240,200,.4);background:rgba(255,255,255,.06)}
+  .btn.on{color:var(--trace);border-color:var(--trace)}
+  .btn.defib{color:#ffd98a;border-color:rgba(255,205,100,.5);background:rgba(255,190,60,.09)}
+  .btn.defib:disabled{opacity:.28;cursor:default;border-color:var(--line);background:rgba(255,255,255,.03);color:#8fb3a2}
+  .btn.defib:not(:disabled){animation:defibGlow 1.2s ease-in-out infinite}
+  @keyframes defibGlow{50%{box-shadow:0 0 20px -4px rgba(255,200,90,.8)}}
+  .hint{font-size:11px;color:#66897a;letter-spacing:.02em}
+
+  @media (max-height: 640px) and (min-width: 901px){
+    .hnum{font-size:76px}
+    #pleth{height:36px;margin-top:6px}
+    .hrcard{padding:10px 14px}
+    .tile{padding:6px 12px}
+    .tval{font-size:26px}
+    .alert{font-size:12px;padding:6px 10px}
+  }
+  @media (max-width:1180px){
+    .clock{display:none}
+    .brand small{display:none}
+    header.top{gap:10px;padding:9px 12px}
+    .brand{font-size:13px;letter-spacing:.14em}
+    .status{font-size:11px;padding:5px 10px}
+    .tbtn{font-size:11px;padding:6px 9px}
+    .viewbtns{gap:6px}
+  }
+  @media (max-width:760px){
+    html{height:auto;overflow-y:auto;overflow-x:hidden}
+    body{height:auto;overflow:visible}
+    .fs{height:auto;min-height:100dvh;overflow:visible}
+    header.top{flex-wrap:wrap;gap:8px}
+    .status{display:none}
+    .clock{display:none}
+    .viewbtns{margin-left:auto}
+    main.stage{flex-direction:column}
+    .scope{min-height:44vh}
+    aside.vitals{width:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .hrcard{grid-column:1/-1}
+    .hnum{font-size:88px}
+    #pleth{height:48px}
+    .tiles{grid-column:1/-1;gap:8px}
+    .patient{grid-column:1/-1}
+    .tile{min-height:84px}
+    .tile .tval{font-size:26px}
+  }
+
+  .patient{border-radius:14px;border:1px solid var(--line);background:var(--panel);padding:12px 14px;display:flex;flex-direction:column;gap:7px;flex:none;min-height:0;overflow:auto}
+  .patient .ph{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;letter-spacing:.16em;color:#84ab98}
+  .patient .pdot{width:9px;height:9px;border-radius:50%;background:#3dff9e;box-shadow:0 0 9px #3dff9e;flex:none}
+  .patient.warn .pdot{background:#ffb14d;box-shadow:0 0 9px #ffb14d}
+  .patient.bad .pdot{background:#ff5b6b;box-shadow:0 0 9px #ff5b6b;animation:blink .85s steps(2,end) infinite}
+  .p-level{font-size:17px;font-weight:800;letter-spacing:.04em;color:var(--trace)}
+  .patient.warn .p-level{color:#ffb14d}
+  .patient.bad .p-level{color:#ff5b6b}
+  .p-con{font-size:13.5px;font-weight:800;color:#eafff4}
+  .p-con.out{color:#ff5b6b}
+  .p-rows{display:flex;flex-direction:column;gap:4px;font-size:12.5px;line-height:1.4}
+  .p-rows b{color:#7a9f8d;font-weight:700;letter-spacing:.06em;margin-right:5px}
+  .p-feels{font-size:13px;line-height:1.45;color:#cdeee0;border-top:1px solid var(--line);padding-top:8px}
+  .p-feels b{color:#7a9f8d;font-weight:700;letter-spacing:.06em;margin-right:5px}
+  .p-action{font-size:12.5px;font-weight:700;line-height:1.45;color:#ffd98a}
+</style>
+</head>
+<body>
+<div class="fs">
+  <header class="top">
+    <div class="brand"><span class="livedot"></span>ECG SANDBOX<small>LEAD II · 25 mm/s · 1 mV CAL</small></div>
+    <div class="status" id="status">NORMAL SINUS RHYTHM</div>
+    <div class="viewbtns">
+      <span class="clock" id="clock">--:--:--</span>
+      <a class="tbtn" href="index.html">◱ Windowed</a>
+      <button type="button" class="tbtn" id="dockbtn">▾ Controls</button>
+      <button type="button" class="tbtn" id="fsbtn">⛶ Fullscreen</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="scope" id="scope">
+      <canvas id="ecg"></canvas>
+      <div class="alert" id="alert"></div>
+      <div class="flash" id="flash"><span></span></div>
+    </section>
+
+    <aside class="vitals">
+      <div class="hrcard" id="hrcard">
+        <div class="hlabel">
+          <svg id="heart" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21.2s-7.6-4.7-10.1-9.4C.2 8.5 2.1 4.4 5.8 4.4c2.1 0 3.7 1.2 4.6 2.7.9-1.5 2.5-2.7 4.6-2.7 3.7 0 5.6 4.1 3.9 7.4-2.5 4.7-10.1 9.4-10.1 9.4z"/></svg>
+          HEART RATE
+        </div>
+        <div class="hnum" id="hr">72</div>
+        <div class="hunit">BPM</div>
+        <canvas id="pleth"></canvas>
+      </div>
+      <div class="tiles">
+        <div class="tile" id="spo2tile"><div class="tlabel">SpO₂</div><div class="tval"><span id="spo2">98</span><small>%</small></div></div>
+        <div class="tile"><div class="tlabel">RESP</div><div class="tval"><span id="resp">14</span><small>/min</small></div></div>
+        <div class="tile"><div class="tlabel">QRS</div><div class="tval"><span id="qrs">88</span><small>ms</small></div></div>
+        <div class="tile"><div class="tlabel">PR</div><div class="tval"><span id="pr">158</span><small>ms</small></div></div>
+      </div>
+    
+      <div class="patient" id="patient">
+        <div class="ph"><span class="pdot"></span>PATIENT STATE — WHAT IT FEELS LIKE</div>
+        <div class="p-level" id="plevel">STABLE</div>
+        <div class="p-con" id="pconscious">Awake &amp; alert</div>
+        <div class="p-rows">
+          <div><b>PULSE</b><span id="ppulse">Strong, regular</span></div>
+          <div><b>BREATHING</b><span id="pbreath">Normal</span></div>
+        </div>
+        <div class="p-feels"><b>FEELS LIKE</b><span id="pfeels">Feels fine.</span></div>
+        <div class="p-action" id="paction">Leave alone.</div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="dock" id="dock">
+    <div class="chips" id="chips"></div>
+    <div class="row2">
+      <div class="rate">
+        <span class="lab">RATE</span>
+        <input id="bpm" type="range" min="30" max="220" step="1" value="72" aria-label="Heart rate">
+        <span id="bpmval">72</span>
+      </div>
+      <div class="btns">
+        <button type="button" class="btn" id="pause">⏸ Pause</button>
+        <button type="button" class="btn" id="sound">🔇 Beep off</button>
+        <button type="button" class="btn defib" id="defib">⚡ Defibrillate</button>
+      </div>
+    </div>
+    <div class="hint">Click a rhythm to switch · Space = pause · H = show/hide controls · F = fullscreen · Untreated rhythms deteriorate every 5–12 s · Shock: VF/VT → post-shock brady → sinus; other rhythms may worsen or do nothing. · The rate you set carries across rhythms.</div>
+  </footer>
+</div>
+
+<script>
+
+(() => {
+  'use strict';
+
+  /* ------------------------------------------------------------------ *
+   *  ECG SANDBOX — a scrolling Lead II monitor with a rhythm generator
+   * ------------------------------------------------------------------ */
+
+  const FS = 400;            // internal sample rate (Hz)
+  const WINDOW = 6.0;        // seconds of trace visible on screen
+
+  const RHYTHMS = {
+    sinus: { label: 'Sinus', name: 'NORMAL SINUS RHYTHM', bpm: 72, color: '#3dff9e', spo2: 98, resp: 14, pr: '158', qrs: '88' },
+    brady: { label: 'Bradycardia', name: 'SINUS BRADYCARDIA', bpm: 44, color: '#5cc8ff', spo2: 98, resp: 12, pr: '166', qrs: '92' },
+    tachy: { label: 'Tachycardia', name: 'SINUS TACHYCARDIA', bpm: 136, color: '#ffcc57', spo2: 97, resp: 18, pr: '126', qrs: '84' },
+    svt: { label: 'SVT', name: 'SUPRAVENTRICULAR TACHYCARDIA', bpm: 190, color: '#f2ff6b', spo2: 96, resp: 19, pr: '—', qrs: '90' },
+    atach: { label: 'ATach', name: 'ATRIAL TACHYCARDIA', bpm: 165, color: '#ff8fbf', spo2: 96, resp: 18, pr: '—', qrs: '86' },
+    aflutter: { label: 'AFlutter', name: 'ATRIAL FLUTTER', bpm: 150, color: '#ff6ec7', spo2: 97, resp: 18, pr: '—', qrs: '88' },
+    afib: { label: 'AFib', name: 'ATRIAL FIBRILLATION', bpm: 112, color: '#ffb14d', spo2: 96, resp: 17, pr: '—', qrs: '94' },
+    fuse: { label: 'AV Fusion', name: 'ATRIOVENTRICULAR FUSION — ATRIA & VENTRICLES CONTRACT TOGETHER', bpm: 156, color: '#c08cff', spo2: 89, resp: 22, pr: '—', qrs: '148', alert: '⚠ AV FUSION — ATRIA AND VENTRICLES FIRING AT ONCE (DO NOT SHOCK)' },
+    stemi: { label: 'STEMI', name: 'ST-ELEVATION MI — HYPERACUTE T WAVES', bpm: 104, color: '#d6a8ff', spo2: 94, resp: 20, pr: '152', qrs: '96', alert: '⚠ ST-ELEVATION MI — T WAVES TALL AND ELEVATED (DO NOT SHOCK)' },
+    pvc: { label: 'PVCs', name: 'PREMATURE VENTRICULAR CONTRACTIONS', bpm: 68, color: '#ffa24a', spo2: 97, resp: 14, pr: '—', qrs: '88/154' },
+    triplet: { label: 'Triplet', name: 'TRIPLET RUNS — 2 SINUS + 3 WIDE', bpm: 70, color: '#ff963f', spo2: 97, resp: 14, pr: '—', qrs: '88/156' },
+    vt: { label: 'VTach', name: 'VENTRICULAR TACHYCARDIA', bpm: 172, color: '#ff7448', spo2: 86, resp: 19, pr: '—', qrs: '168', alert: '⚠ VENTRICULAR TACHYCARDIA — UNSTABLE' },
+    vf: { label: 'Coarse VFib', name: 'VENTRICULAR FIBRILLATION — COARSE', bpm: 0, color: '#ff4d5e', spo2: null, resp: null, pr: '—', qrs: '—', alert: '⚠ COARSE VENTRICULAR FIBRILLATION — DEFIBRILLATE' },
+    finevf: { label: 'Fine VFib', name: 'VENTRICULAR FIBRILLATION — FINE', bpm: 0, color: '#d9465a', spo2: null, resp: null, pr: '—', qrs: '—', alert: '⚠ FINE VENTRICULAR FIBRILLATION — DEFIBRILLATE' },
+    asys: { label: 'Asystole', name: 'ASYSTOLE — FLATLINE', bpm: 0, color: '#ff5b6b', spo2: null, resp: null, pr: '—', qrs: '—', alert: '⚠ ASYSTOLE — FLATLINE' },
+    pea: { label: 'PEA', name: 'PULSELESS ELECTRICAL ACTIVITY', bpm: 42, color: '#d86bff', spo2: null, resp: null, pr: '—', qrs: '132', alert: '⚠ PEA — PULSELESS ELECTRICAL ACTIVITY · UNCONSCIOUS, NO PULSE · NON-SHOCKABLE' },
+  };
+
+  // What the patient would actually be experiencing in each rhythm (simulation)
+  const PATIENT_INFO = {
+    sinus:    { level: 'STABLE', sev: 'ok',   conscious: 'Awake & alert', pulse: 'Strong, regular', breathing: 'Normal', feels: 'Feels fine — no symptoms at all.', action: 'Leave alone. Keep monitoring.' },
+    brady:    { level: 'STABLE — SLOW', sev: 'warn', conscious: 'Awake, may feel faint', pulse: 'Slow, regular, weaker', breathing: 'Normal to slow', feels: 'Dizzy, tired, light-headed. May feel about to black out if it gets slower.', action: 'Monitor. Treat urgently if dizzy, fainting, or chest pain.' },
+    tachy:    { level: 'UNSTABLE — FAST', sev: 'warn', conscious: 'Awake, distressed', pulse: 'Fast, strong, regular', breathing: 'Fast', feels: 'Heart racing, breathless, chest tightness, dizzy.', action: 'Sit them down, monitor closely, find & treat the cause.' },
+    svt:      { level: 'UNSTABLE — FAST', sev: 'warn', conscious: 'Awake, anxious', pulse: 'Very fast, regular', breathing: 'Fast', feels: 'Pounding heart, chest pressure, breathlessness, dizziness — like a stuck fast-forward.', action: 'Urgent assessment. Vagal manoeuvre, then medical treatment.' },
+    atach:    { level: 'UNSTABLE — FAST', sev: 'warn', conscious: 'Awake', pulse: 'Fast, regular', breathing: 'Fast', feels: 'Racing / fluttering heart, breathless, light-headed.', action: 'Monitor closely. Needs medical treatment.' },
+    aflutter: { level: 'UNSTABLE — FAST', sev: 'warn', conscious: 'Awake', pulse: 'Fast, regular-ish', breathing: 'Fast', feels: 'Fluttering / racing, breathless, tired.', action: 'Monitor. Needs medical treatment — clot risk over time.' },
+    afib:     { level: 'UNSTABLE — IRREGULAR', sev: 'warn', conscious: 'Awake', pulse: 'Irregularly irregular', breathing: 'Normal to fast', feels: 'Fluttering, skipped beats, breathless, exhausted. Often feels “off” even when awake.', action: 'Monitor. Urgent assessment — clot / stroke risk over time.' },
+    fuse:     { level: 'CRITICAL — AV FUSION', sev: 'bad', conscious: 'Awake, pale, dizzy', pulse: 'Fast, weak — the chambers empty poorly', breathing: 'Fast, breathless', feels: 'The atria and the ventricles squeeze at the very same instant, so the heart barely fills between beats — pounding, chest tightness, light-headedness, breathless.', action: 'Do NOT shock — not shockable. Sit them down, monitor, call for urgent help; it can tip into VT.' },
+    stemi:    { level: 'CRITICAL — HEART ATTACK', sev: 'bad', conscious: 'Awake, pale, cold sweat', pulse: 'Fast, weak, thready', breathing: 'Fast, shallow', feels: 'Crushing chest pain spreading to the left arm and jaw, breathless, sweating — the T waves are tall and the ST segments sit above the baseline.', action: 'Do NOT shock — this rhythm is not shockable. Call for help, give aspirin, keep still, oxygen if short of breath, and get to a cath lab now.' },
+    pvc:      { level: 'STABLE', sev: 'ok',   conscious: 'Awake & alert', pulse: 'Regular with extra thumps', breathing: 'Normal', feels: 'Occasional “thump-thump… pause” — a skipped beat, then a bigger one.', action: 'Usually just observe. Reassure.' },
+    triplet:  { level: 'UNSTABLE — BURSTS', sev: 'bad', conscious: 'Awake now — can black out', pulse: 'Bursts of 3 fast wide beats', breathing: 'Normal', feels: 'Thumping bursts then a pause. Light-headed, warning sign it can tip into VT.', action: 'Monitor closely — this can progress to VT/VF. Be ready to shock.' },
+    vt:       { level: 'UNSTABLE — CRITICAL', sev: 'bad', conscious: 'UNCONSCIOUS if sustained', pulse: 'No effective pulse / very weak', breathing: 'Stopping / gasping', feels: 'No warning — sudden blackout. The heart is beating fast but pumping nothing useful.', action: 'SHOCKABLE: defibrillate now + CPR. Do not wait.' },
+    vf:       { level: 'CARDIAC ARREST', sev: 'bad', conscious: 'UNCONSCIOUS', pulse: 'NO PULSE', breathing: 'NO BREATHING (agonal gasps)', feels: 'Nothing — sudden collapse. The heart quivers instead of pumping.', action: 'CPR + DEFIBRILLATE immediately. Shockable.' },
+    finevf:   { level: 'CARDIAC ARREST', sev: 'bad', conscious: 'UNCONSCIOUS', pulse: 'NO PULSE', breathing: 'NO BREATHING', feels: 'Nothing — sudden collapse. Finer quivering = less energy left, worse odds.', action: 'CPR + DEFIBRILLATE immediately. Shockable — shock now, don’t wait.' },
+    asys:     { level: 'CARDIAC ARREST', sev: 'bad', conscious: 'UNCONSCIOUS', pulse: 'NO PULSE', breathing: 'NO BREATHING', feels: 'Nothing — the heart has stopped entirely. Flatline.', action: 'CPR + epinephrine. Shocking does NOT work in asystole.' },
+    pea:      { level: 'CARDIAC ARREST — PEA', sev: 'bad', conscious: 'UNCONSCIOUS', pulse: 'NO PULSE — organised electrical beats only', breathing: 'NO BREATHING (agonal gasps)', feels: 'Nothing — collapsed and unresponsive, even though the monitor shows organised beats. The heart is beating electrically but pumping no blood.', action: 'CPR + epinephrine now. NON-SHOCKABLE — a shock does nothing; find and treat the cause.' },
+  };
+  const CHIP_ORDER = ['sinus', 'brady', 'tachy', 'svt', 'atach', 'aflutter', 'afib', 'stemi', 'pvc', 'triplet', 'fuse', 'vt', 'vf', 'finevf', 'asys', 'pea'];
+
+  // each untreated rhythm deteriorates into a worse one
+  const PROGRESS = {
+    sinus: 'tachy',
+    brady: 'pvc',
+    tachy: 'svt',
+    svt: 'atach',
+    atach: 'aflutter',
+    aflutter: 'afib',
+    afib: 'triplet',
+    stemi: 'vt',
+    pvc: 'triplet',
+    triplet: 'fuse',
+    fuse: 'vt',
+    vt: 'vf',
+    vf: 'finevf',
+    finevf: 'asys',
+    asys: null,
+    pea: 'asys',
+  };
+
+  // every stage strictly worse than the given one; asystole (the flatline) is included
+  function worseStages(name) {
+    const out = [];
+    let cur = PROGRESS[name];
+    while (cur) {
+      out.push(cur);
+      cur = PROGRESS[cur];
+    }
+    return out;
+  }
+
+  // weighted pick of a worse stage for a mis-aimed shock: next rung and triplet runs are likeliest
+  function shockWorse(name) {
+    const worse = worseStages(name);
+    if (!worse.length) return PROGRESS[name];
+    const weights = worse.map((r, i) => {
+      let w = 1;
+      if (i === 0) w = 4;
+      if (r === 'triplet') w += 3;
+      if (r === 'vt') w += 2;
+      if (r === 'vf') w += 1;
+      if (r === 'asys') w += 2;
+      return w;
+    });
+    let total = 0;
+    for (let i = 0; i < weights.length; i++) total += weights[i];
+    let pick = Math.random() * total;
+    for (let i = 0; i < worse.length; i++) {
+      pick -= weights[i];
+      if (pick <= 0) return worse[i];
+    }
+    return worse[0];
+  }
+
+  const $ = (s) => document.querySelector(s);
+  const scopeEl = $('#scope');
+  const ecgCanvas = $('#ecg');
+  const ecgCtx = ecgCanvas.getContext('2d');
+  const plethCanvas = $('#pleth');
+  const plethCtx = plethCanvas.getContext('2d');
+  const statusEl = $('#status');
+  const alertEl = $('#alert');
+  const flashEl = $('#flash');
+  const flashSpan = flashEl.querySelector('span');
+  const chipsEl = $('#chips');
+  const hrEl = $('#hr');
+  const spo2El = $('#spo2');
+  const respEl = $('#resp');
+  const qrsEl = $('#qrs');
+  const prEl = $('#pr');
+  const spo2Tile = $('#spo2tile');
+  const hrCard = $('#hrcard');
+  const heartSvg = $('#heart');
+  const bpmSlider = $('#bpm');
+  const bpmVal = $('#bpmval');
+  const pauseBtn = $('#pause');
+  const soundBtn = $('#sound');
+  const defibBtn = $('#defib');
+  const patientEl = $('#patient');
+  const plevelEl = $('#plevel');
+  const pconEl = $('#pconscious');
+  const ppulseEl = $('#ppulse');
+  const pbreathEl = $('#pbreath');
+  const pfeelsEl = $('#pfeels');
+  const pactionEl = $('#paction');
+  const chipEls = {};
+  const dockEl = $('#dock');
+  const dockBtn = $('#dockbtn');
+  const fsBtn = $('#fsbtn');
+  const clockEl = $('#clock');
+
+  /* ----------------------------- state ----------------------------- */
+  let rhythm = 'sinus';
+  let bpm = RHYTHMS.sinus.bpm;
+  let traceColor = RHYTHMS.sinus.color;
+  let paused = false;
+  let soundOn = false;
+  let simT = 0;
+  let samples = [];          // rolling buffer: {t, v, p} (p = pleth)
+  let beats = [];            // scheduled/active beats: {r, type, amp, k, v, seen}
+  let nextR = 0;
+  let pendingType = 'normal';
+  let stepIdx = 0;
+  let beatSerial = 0;
+  let lastSeenR = null;
+  let rrHist = [];
+  let shownHr = RHYTHMS.sinus.bpm;
+  let nextSampleT = -WINDOW;
+  let shockT = 0;
+  let shockOutcome = null;   // what happens when the current shock finishes
+  let alarmT = 0;
+  let progT = 0;          // countdown until the current rhythm deteriorates further
+  let postShock = false;   // true while in post-shock bradycardia (recovers to sinus)
+  let customBpm = null;   // rate set by the slider — carries across rhythm changes
+  let actx = null;
+
+  /* --------------------------- canvas sizing -------------------------- */
+  let cssW = 800, cssH = 360;
+  let plethW = 180, plethH = 44;
+  let gridCanvas = null;
+  let gridPxPerSec = 0, gridPxPerMv = 1, gridY0 = 0;
+
+  function hexToRgba(hex, a) {
+    let h = String(hex).replace('#', '');
+    if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+    const n = parseInt(h, 16) || 0;
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
+  function buildGrid() {
+    if (!cssW || !cssH || !ecgCanvas.width) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (!gridCanvas) gridCanvas = document.createElement('canvas');
+    gridCanvas.width = ecgCanvas.width;
+    gridCanvas.height = ecgCanvas.height;
+    const g = gridCanvas.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, cssW, cssH);
+    g.fillStyle = '#07110d';
+    g.fillRect(0, 0, cssW, cssH);
+    const vg = g.createRadialGradient(cssW * 0.5, cssH * 0.45, 10, cssW * 0.5, cssH * 0.5, Math.max(cssW, cssH) * 0.78);
+    vg.addColorStop(0, 'rgba(22,50,38,.38)');
+    vg.addColorStop(1, 'rgba(0,0,0,.42)');
+    g.fillStyle = vg;
+    g.fillRect(0, 0, cssW, cssH);
+
+    const pps = cssW / WINDOW;          // px per second (6 s across)
+    const mm = pps * 0.04;              // 1 mm = 0.04 s at 25 mm/s
+    const vmm = mm * 1.3;               // slight vertical exaggeration (still 1 mV = 10 boxes)
+    const y0 = Math.round(cssH * 0.55);
+    gridPxPerSec = pps;
+    gridPxPerMv = vmm * 10;
+    gridY0 = y0;
+
+    const minor = hexToRgba(traceColor, 0.055);
+    const major = hexToRgba(traceColor, 0.135);
+    g.lineWidth = 1;
+
+    // vertical minor lines (0.04 s), anchored to the right edge
+    g.strokeStyle = minor;
+    g.beginPath();
+    for (let k = 1; ; k++) {
+      const x = Math.round(cssW - k * mm) + 0.5;
+      if (x < 0) break;
+      if (k % 5 === 0) continue;
+      g.moveTo(x, 0); g.lineTo(x, cssH);
+    }
+    g.stroke();
+    // vertical major lines (0.2 s)
+    g.strokeStyle = major;
+    g.beginPath();
+    for (let k = 0; ; k++) {
+      const x = Math.round(cssW - k * mm * 5) + 0.5;
+      if (x < 0) break;
+      g.moveTo(x, 0); g.lineTo(x, cssH);
+    }
+    g.stroke();
+
+    // horizontal lines (0.1 mV small / 0.5 mV bold), anchored on the baseline
+    g.beginPath();
+    const rows = Math.ceil(Math.max(y0, cssH - y0) / vmm) + 2;
+    for (let k = -rows; k <= rows; k++) {
+      if (k === 0) continue;
+      const y = Math.round(y0 + k * vmm) + 0.5;
+      if (y < 0 || y > cssH) continue;
+      g.strokeStyle = (k % 5 === 0) ? major : minor;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(cssW, y); g.stroke();
+    }
+    g.strokeStyle = major;
+    g.beginPath(); g.moveTo(0, y0 + 0.5); g.lineTo(cssW, y0 + 0.5); g.stroke();
+
+    // 1 mV calibration bracket, bottom-left
+    const bx = 16, by = cssH - 18, calH = gridPxPerMv;
+    g.strokeStyle = hexToRgba(traceColor, 0.45);
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(bx + 0.5, by); g.lineTo(bx + 0.5, by - calH);
+    g.lineTo(bx + 10, by - calH);
+    g.moveTo(bx + 0.5, by); g.lineTo(bx + 10, by);
+    g.stroke();
+    g.fillStyle = hexToRgba(traceColor, 0.55);
+    g.font = '600 9px ui-monospace, Menlo, Consolas, monospace';
+    g.fillText('1 mV', bx + 14, by - calH + 9);
+  }
+
+  function fit() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = scopeEl.getBoundingClientRect();
+    cssW = Math.max(160, Math.round(r.width));
+    cssH = Math.max(160, Math.round(r.height));
+    ecgCanvas.width = Math.round(cssW * dpr);
+    ecgCanvas.height = Math.round(cssH * dpr);
+    ecgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const pr = plethCanvas.getBoundingClientRect();
+    plethW = Math.max(60, Math.round(pr.width));
+    plethH = Math.max(30, Math.round(pr.height));
+    plethCanvas.width = Math.round(plethW * dpr);
+    plethCanvas.height = Math.round(plethH * dpr);
+    plethCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    buildGrid();
+    // redraw immediately: resizing the canvas blanks it, and rAF may be throttled
+    drawScope();
+    drawPleth();
+  }
+
+  /* ------------------------------ audio ------------------------------ */
+  function ac() {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+  function tone(freq, dur, vol, when, type) {
+    const a = ac();
+    const t0 = a.currentTime + (when || 0);
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(a.destination);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+  function playBeep() {
+    if (!soundOn) return;
+    const R = RHYTHMS[rhythm];
+    const sp = R.spo2 == null ? 92 : R.spo2;
+    tone(300 + sp * 5.8, 0.075, 0.045, 0, 'sine');
+  }
+  function playAlarm() {
+    if (!soundOn) return;
+    tone(988, 0.09, 0.038, 0, 'square');
+    tone(740, 0.09, 0.038, 0.15, 'square');
+  }
+
+  /* --------------------------- waveform math -------------------------- */
+  function gauss(x, s) { return Math.exp(-(x * x) / (2 * s * s)); }
+
+  function beatWave(u, b) {
+    switch (b.type) {
+      case 'flutter':
+        // atrial flutter: narrow QRS; the sawtooth flutter waves are added continuously in sampleAt
+        return b.amp * (-0.04 * gauss(u + 0.026, 0.008)
+          + 0.96 * gauss(u, 0.0115)
+          - 0.20 * gauss(u - 0.024, 0.0105)
+          + 0.13 * gauss(u - 0.155 * b.k, 0.045 * b.k));
+      case 'atach':
+        // atrial tachycardia: regular narrow QRS with an abnormal (inverted in II) P wave
+        return b.amp * (-0.17 * gauss(u + 0.125 * b.k, 0.022 * b.k)
+          - 0.04 * gauss(u + 0.026, 0.008)
+          + 0.98 * gauss(u, 0.0115)
+          - 0.22 * gauss(u - 0.024, 0.0105)
+          + 0.20 * gauss(u - 0.165 * b.k, 0.042 * b.k));
+      case 'svt':
+        // narrow-complex SVT: no sinus P, tiny retrograde P buried after the QRS
+        return b.amp * (-0.05 * gauss(u + 0.026, 0.008)
+          + 0.96 * gauss(u, 0.0115)
+          - 0.22 * gauss(u - 0.024, 0.0105)
+          + 0.075 * gauss(u - 0.060, 0.012)
+          + 0.23 * gauss(u - 0.165 * b.k, 0.045 * b.k));
+      case 'pvc':
+        // wide, bizarre ventricular complex with discordant T wave
+        return b.amp * (-0.10 * gauss(u + 0.058, 0.022)
+          + 1.12 * gauss(u, 0.036)
+          - 0.46 * gauss(u - 0.065, 0.034)
+          - 0.34 * gauss(u - 0.245, 0.065));
+      case 'vt':
+        // wide monomorphic VT complex
+        return b.v * b.amp * (0.08 * gauss(u + 0.075, 0.030)
+          + 1.06 * gauss(u, 0.050)
+          - 0.58 * gauss(u - 0.078, 0.047)
+          + 0.34 * gauss(u - 0.190, 0.056));
+      case 'pea':
+        // PEA: slow, wide, organised complexes — electrical activity only
+        return b.amp * (0.06 * gauss(u + 0.060, 0.030)
+          + 1.05 * gauss(u, 0.030)
+          - 0.40 * gauss(u - 0.070, 0.036)
+          + 0.22 * gauss(u - 0.220, 0.070));
+      case 'afib':
+        // no P wave, narrow QRS, smaller T
+        return b.amp * (-0.06 * gauss(u + 0.028, 0.008)
+          + 1.00 * gauss(u, 0.0115)
+          - 0.20 * gauss(u - 0.026, 0.0105)
+          + 0.22 * gauss(u - 0.170 * b.k, 0.050 * b.k));
+      case 'stemi':
+        // ST-elevation MI: raised J point, plateau ST segment running into a tall broad hyperacute T wave
+        return b.amp * (0.12 * gauss(u + 0.158 * b.k, 0.0235 * b.k)
+          - 0.09 * gauss(u + 0.030, 0.008)
+          + 0.99 * gauss(u, 0.0118)
+          - 0.17 * gauss(u - 0.026, 0.0105)
+          + 0.30 * Math.exp(-Math.pow((u - 0.085 * b.k) / (0.070 * b.k), 4))
+          + 0.72 * gauss(u - 0.215 * b.k, 0.052 * b.k));
+      case 'fuse':
+        // AV fusion: the atria and the ventricles depolarise at the SAME time — the P wave rides up the QRS and the T wave grows straight out of the S wave, so the QRS swallows both of them (P and T are eaten by it)
+        return b.amp * (0.44 * gauss(u + 0.060 * b.k, 0.030 * b.k)
+          - 0.08 * gauss(u + 0.028, 0.008)
+          + 1.00 * gauss(u, 0.012)
+          - 0.52 * gauss(u - 0.030, 0.011)
+          + 0.50 * gauss(u - 0.100 * b.k, 0.050 * b.k));
+      default: {
+        // normal sinus P-QRS-T
+        const k = b.k;
+        return b.amp * (0.125 * gauss(u + 0.158 * k, 0.0235 * k)
+          - 0.075 * gauss(u + 0.030, 0.008)
+          + 1.000 * gauss(u, 0.0118)
+          - 0.235 * gauss(u - 0.026, 0.0105)
+          + 0.275 * gauss(u - 0.195 * k, 0.050 * k));
+      }
+    }
+  }
+
+  function plethPulse(u) {
+    if (u < 0 || u > 0.85) return 0;
+    return Math.exp(-Math.pow((u - 0.10) / 0.055, 2))
+      + 0.36 * Math.exp(-Math.pow((u - 0.34) / 0.075, 2))
+      + 0.14 * Math.exp(-Math.pow((u - 0.58) / 0.12, 2));
+  }
+
+  function vfibWave(t) {
+    const ph = 2 * Math.PI * t;
+    return 0.32 * Math.sin(3.4 * ph + 1.15 * Math.sin(0.31 * ph))
+      + 0.21 * Math.sin(4.9 * ph + 0.85 * Math.sin(0.53 * ph + 1.4))
+      + 0.11 * Math.sin(6.7 * ph + 1.7 * Math.sin(0.23 * ph + 0.4));
+  }
+
+  function flutterWave(t) {
+    // continuous sawtooth flutter waves, ~300/min (0.2 s cycle), smooth Fourier approximation
+    let x = (t / 0.2) % 1;
+    if (x < 0) x += 1;
+    let s = 0;
+    for (let k = 1; k <= 6; k++) s += Math.sin(2 * Math.PI * k * x) / k;
+    return s * (2 / Math.PI) * 0.17;
+  }
+
+  /* ------------------------- beat scheduler --------------------------- */
+  const PVC_GAPS = [1, 1, 1, 0.62, 1.38];   // short pre-PVC gap, then compensatory pause
+
+  // respiratory sinus arrhythmia fades as the rate climbs
+  function rsaAmp() {
+    return 0.03 * Math.min(1, Math.max(0.15, (120 - bpm) / 60));
+  }
+
+  function scheduleBeats(upto) {
+    if (shockT > 0) return;
+    if (rhythm === 'vf' || rhythm === 'finevf' || rhythm === 'asys') return;
+    let guard = 0;
+    while (nextR < upto && guard++ < 400) {
+      const rrBase = 60 / bpm;
+      let k = Math.sqrt(Math.min(1.5, Math.max(0.28, rrBase / 0.83)));
+      k = Math.min(1.06, Math.max(0.72, k));
+      let type = pendingType;
+      if (rhythm === 'vt') type = 'vt';
+      else if (rhythm === 'afib') type = 'afib';
+      else if (rhythm === 'stemi') type = pendingType === 'pvc' ? 'pvc' : 'stemi';
+      else if (rhythm === 'fuse') type = 'fuse';
+      else if (rhythm === 'pea') type = 'pea';
+      else if (rhythm === 'svt') type = 'svt';
+      else if (rhythm === 'atach') type = 'atach';
+      else if (rhythm === 'aflutter') type = 'flutter';
+      else if (type === 'pvc' && rhythm !== 'pvc' && rhythm !== 'triplet' && rhythm !== 'stemi') type = 'normal';
+
+      let amp;
+      if (type === 'pvc') amp = 1;
+      else if (type === 'afib') amp = 0.82 + Math.random() * 0.26;
+      else if (type === 'stemi') amp = 0.97 + Math.random() * 0.06;
+      else if (type === 'vt') amp = 1;
+      else if (type === 'svt') amp = 0.93 + Math.random() * 0.05;
+      else if (type === 'atach') amp = 0.95 + Math.random() * 0.06;
+      else if (type === 'flutter') amp = 0.95 + Math.random() * 0.05;
+      else if (type === 'fuse') amp = 0.97 + Math.random() * 0.05;
+      else if (type === 'pea') amp = 0.98 + Math.random() * 0.04;
+      else amp = 0.96 + Math.random() * 0.08;
+
+      beatSerial++;
+      beats.push({
+        r: nextR, type, amp, k, seen: false,
+        v: type === 'vt' ? ((beatSerial % 2) ? 0.94 : 1.05) : 1,
+      });
+
+      let gap;
+      if (rhythm === 'afib') {
+        gap = rrBase * (0.55 + Math.random() * 0.95);       // irregularly irregular
+        pendingType = 'afib';
+      } else if (rhythm === 'pvc') {
+        const gm = PVC_GAPS[stepIdx % PVC_GAPS.length];
+        gap = rrBase * gm * (1 + rsaAmp() * Math.sin(nextR * 2 * Math.PI / 4.4));
+        pendingType = gm === 0.62 ? 'pvc' : 'normal';
+        stepIdx++;
+      } else if (rhythm === 'triplet') {
+        // 2 normal sinus beats, then a 3-beat salvo of wide PVCs, then a pause
+        const step = stepIdx % 5;
+        const runGap = Math.max(0.25, 0.40 * rrBase);
+        if (step === 0) {
+          gap = rrBase * (1 + rsaAmp() * Math.sin(nextR * 2 * Math.PI / 4.4));
+          pendingType = 'normal';
+        } else if (step === 1) {
+          gap = rrBase * 0.62;               // triplet starts early
+          pendingType = 'pvc';
+        } else if (step === 2 || step === 3) {
+          gap = runGap;                      // 3 wide QRS complexes in a row
+          pendingType = 'pvc';
+        } else {
+          gap = Math.min(2.4, Math.max(0.45 * rrBase,
+            5 * rrBase - (rrBase + 0.62 * rrBase + 2 * runGap)));   // post-triplet pause
+          pendingType = 'normal';
+        }
+        stepIdx++;
+      } else if (rhythm === 'stemi') {
+        // STEMI with ectopy: two normal elevated-T beats, then one premature wide (irregular) beat + pause
+        const step = stepIdx % 3;
+        if (step === 2) {
+          gap = rrBase * 0.62;                 // the irregular beat lands early
+          pendingType = 'pvc';
+        } else if (step === 0 && stepIdx > 0) {
+          gap = rrBase * 1.38;                 // compensatory pause after the ectopic
+          pendingType = 'stemi';
+        } else {
+          gap = rrBase * (1 + rsaAmp() * Math.sin(nextR * 2 * Math.PI / 4.4)) * (1 + (Math.random() - 0.5) * 0.012);
+          pendingType = 'stemi';
+        }
+        stepIdx++;
+      } else if (rhythm === 'fuse') {
+        gap = rrBase * (1 + (Math.random() - 0.5) * 0.008);   // regular — every beat is an atrial + ventricular fusion
+        pendingType = 'fuse';
+      } else if (rhythm === 'pea') {
+        // PEA: slow, regular, wide organised complexes — electrical activity with no pulse
+        gap = rrBase * (1 + (Math.random() - 0.5) * 0.02);
+        pendingType = 'pea';
+      } else if (rhythm === 'svt') {
+        gap = rrBase * (1 + (Math.random() - 0.5) * 0.006);   // very regular narrow-complex tach
+        pendingType = 'svt';
+      } else if (rhythm === 'atach') {
+        gap = rrBase * (1 + (Math.random() - 0.5) * 0.008);   // regular, abnormal P waves
+        pendingType = 'atach';
+      } else if (rhythm === 'aflutter') {
+        gap = rrBase * (1 + (Math.random() - 0.5) * 0.008);   // regular conduction, sawtooth F waves
+        pendingType = 'flutter';
+      } else if (rhythm === 'vt') {
+        gap = rrBase * (1 + (Math.random() - 0.5) * 0.012);
+        pendingType = 'vt';
+      } else {
+        // sinus: slight respiratory sinus arrhythmia + tiny jitter
+        gap = rrBase * (1 + rsaAmp() * Math.sin(nextR * 2 * Math.PI / 4.4)) * (1 + (Math.random() - 0.5) * 0.012);
+        pendingType = 'normal';
+      }
+      nextR += gap;
+    }
+  }
+
+  function sampleAt(t) {
+    if (shockT > 0) return { v: 0, p: 0 };
+
+    if (rhythm === 'vf') {
+      const wander = 0.012 * Math.sin(2 * Math.PI * t / 4.4);
+      return { v: vfibWave(t) + wander, p: (Math.random() - 0.5) * 0.02 };
+    }
+    if (rhythm === 'finevf') {
+      // fine VFib: low-voltage, disorganised undulations
+      const wander = 0.012 * Math.sin(2 * Math.PI * t / 4.4);
+      return { v: 0.28 * vfibWave(t) + 0.02 * Math.sin(2 * Math.PI * t / 3.3) + wander, p: (Math.random() - 0.5) * 0.012 };
+    }
+    if (rhythm === 'asys') {
+      return {
+        v: 0.008 * Math.sin(2 * Math.PI * t / 3.1) + (Math.random() - 0.5) * 0.004,
+        p: 0,
+      };
+    }
+
+    // baseline wander + fine noise
+    let y = 0.024 * Math.sin(2 * Math.PI * t / 4.4)
+      + 0.008 * Math.sin(2 * Math.PI * t / 1.7 + 1.0)
+      + (Math.random() - 0.5) * 0.006;
+    let p = 0;
+
+    if (rhythm === 'afib') {
+      // fibrillatory waves replacing P waves
+      y += 0.028 * Math.sin(2 * Math.PI * 6.2 * t + 1.15 * Math.sin(2 * Math.PI * 0.47 * t))
+        + 0.016 * Math.sin(2 * Math.PI * 8.4 * t + 2.0 * Math.sin(2 * Math.PI * 0.31 * t + 0.7));
+    }
+    if (rhythm === 'aflutter') {
+      // sawtooth flutter waves (F waves) replace the isoelectric baseline
+      y += flutterWave(t);
+    }
+
+    const vt = rhythm === 'vt';
+    // squeeze the pulse-oximetry wave into the beat interval so fast rates don't stack up
+    const pScale = Math.min(1, Math.max(0.34, (60 / bpm) / 0.85));
+    for (let i = 0; i < beats.length; i++) {
+      const b = beats[i];
+      const u = t - b.r;
+      if (u > -0.36 && u < 0.80) y += beatWave(u, b);
+      const pu = (t - (b.r + 0.21 * pScale)) / pScale;
+      if (pu > 0 && pu < 0.85) {
+        p += plethPulse(pu) * (vt ? 0.22 : (b.type === 'pvc' ? 0.5 : (b.type === 'svt' ? 0.8 : b.type === 'stemi' ? 0.86 : b.type === 'fuse' ? 0.62 : 1)));
+      }
+    }
+    if (rhythm === 'pea') p = 0;   // electrical activity only: no pulse, no pleth
+    if (p > 1) p = 1;
+    return { v: y, p };
+  }
+
+  function prefill() {
+    samples = [];
+    beats = [];
+    stepIdx = 0;
+    pendingType = 'normal';
+    beatSerial = 0;
+    nextSampleT = -WINDOW - 0.05;
+    nextR = -WINDOW + 0.45;
+    simT = 0;
+    while (nextSampleT <= 0) {
+      scheduleBeats(nextSampleT + 1.2);
+      const s = sampleAt(nextSampleT);
+      samples.push({ t: nextSampleT, v: s.v, p: s.p });
+      nextSampleT += 1 / FS;
+    }
+    const past = beats.filter((b) => b.r <= 0).sort((a, c) => a.r - c.r);
+    for (const b of beats) if (b.r <= 0) b.seen = true;
+    lastSeenR = past.length ? past[past.length - 1].r : null;
+    rrHist = [];
+    const tail = past.slice(-5);
+    for (let i = 1; i < tail.length; i++) rrHist.push(tail[i].r - tail[i - 1].r);
+  }
+
+  /* --------------------------- drawing -------------------------------- */
+  function drawScope() {
+    const ctx = ecgCtx, W = cssW, H = cssH;
+    ctx.clearRect(0, 0, W, H);
+    if (gridCanvas) ctx.drawImage(gridCanvas, 0, 0, W, H);
+    if (!gridPxPerSec) return;
+
+    const y0 = gridY0, pps = gridPxPerSec, ppmv = gridPxPerMv;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    let started = false, lastX = 0, lastY = y0;
+    for (let i = 0; i < samples.length; i++) {
+      const s = samples[i];
+      const x = W - (simT - s.t) * pps;
+      if (x < -8) continue;
+      const y = y0 - s.v * ppmv;
+      if (!started) { ctx.moveTo(x, y); started = true; }
+      else ctx.lineTo(x, y);
+      lastX = x; lastY = y;
+    }
+    ctx.strokeStyle = traceColor;
+    ctx.lineWidth = Math.min(4.5, Math.max(2.2, W / 520));
+    ctx.shadowColor = traceColor;
+    ctx.shadowBlur = 14;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    if (started && !paused) {
+      ctx.beginPath();
+      ctx.arc(lastX, lastY, Math.min(4.5, Math.max(2.6, W / 450)), 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = traceColor;
+      ctx.shadowBlur = 18;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+  }
+
+  function drawPleth() {
+    const ctx = plethCtx, W = plethW, H = plethH;
+    ctx.clearRect(0, 0, W, H);
+    const R = RHYTHMS[rhythm];
+    let col = '#5ee6ff';
+    if (rhythm === 'vf' || rhythm === 'finevf' || rhythm === 'asys' || rhythm === 'pea' || shockT > 0) col = '#ff5b6b';
+    else if (R.spo2 != null && R.spo2 < 90) col = '#ff7448';
+    else if (R.spo2 != null && R.spo2 < 96) col = '#ffb14d';
+
+    const span = 4.5, pps = W / span;
+    ctx.strokeStyle = 'rgba(255,255,255,.07)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, H - 6); ctx.lineTo(W, H - 6); ctx.stroke();
+
+    const base = H - 7, amp = H - 14;
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < samples.length; i++) {
+      const s = samples[i];
+      const x = W - (simT - s.t) * pps;
+      if (x < -4) continue;
+      const y = base - Math.min(1, s.p) * amp;
+      if (!started) { ctx.moveTo(x, y); started = true; }
+      else ctx.lineTo(x, y);
+    }
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.2;
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 6;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  /* -------------------------- UI / controls --------------------------- */
+  const domCache = {};
+  function setText(el, key, txt) {
+    if (domCache[key] !== txt) { domCache[key] = txt; el.textContent = txt; }
+  }
+
+  function updateDom() {
+    const R = RHYTHMS[rhythm];
+    const flat = (rhythm === 'vf' || rhythm === 'finevf' || rhythm === 'asys' || shockT > 0);
+    setText(hrEl, 'hr', (flat || shownHr < 0.5) ? '—' : String(Math.round(shownHr)));
+    setText(spo2El, 'spo2', (R.spo2 == null || shockT > 0) ? '—' : String(R.spo2));
+    setText(respEl, 'resp', (R.resp == null || shockT > 0) ? '—' : String(R.resp));
+    setText(qrsEl, 'qrs', R.qrs);
+    setText(prEl, 'pr', R.pr);
+    spo2Tile.classList.toggle('bad', R.spo2 != null && R.spo2 < 90 && shockT <= 0);
+    spo2Tile.classList.toggle('warn', R.spo2 != null && R.spo2 >= 90 && R.spo2 < 96 && shockT <= 0);
+    hrCard.classList.toggle('flat', flat);
+  }
+
+  function pulseHeart(s) {
+    if (!heartSvg.animate) return;
+    heartSvg.animate(
+      [{ transform: 'scale(1)' }, { transform: 'scale(' + (1 + 0.3 * (s || 1)) + ')' }, { transform: 'scale(1)' }],
+      { duration: 240, easing: 'ease-out' }
+    );
+  }
+
+
+  function updatePatientUI(name) {
+    const P = PATIENT_INFO[name];
+    if (!P) return;
+    patientEl.classList.remove('warn', 'bad');
+    if (P.sev === 'warn') patientEl.classList.add('warn');
+    if (P.sev === 'bad') patientEl.classList.add('bad');
+    plevelEl.textContent = P.level;
+    pconEl.textContent = P.conscious;
+    pconEl.classList.toggle('out', /UNCONSCIOUS/i.test(P.conscious));
+    ppulseEl.textContent = P.pulse;
+    pbreathEl.textContent = P.breathing;
+    pfeelsEl.textContent = P.feels;
+    pactionEl.textContent = 'DO: ' + P.action;
+  }
+
+  function applyRhythmUI(name) {
+    const R = RHYTHMS[name];
+    traceColor = R.color;
+    document.documentElement.style.setProperty('--trace', traceColor);
+    statusEl.textContent = R.name;
+    updatePatientUI(name);
+    statusEl.classList.toggle('alert', !!R.alert);
+    if (R.alert) {
+      alertEl.textContent = R.alert;
+      alertEl.classList.add('show');
+    } else {
+      alertEl.classList.remove('show');
+    }
+    for (const k in chipEls) chipEls[k].classList.toggle('active', k === name);
+    defibBtn.disabled = false;   // shock is always available
+    domCache.hr = domCache.spo2 = domCache.resp = domCache.qrs = domCache.pr = null;
+  }
+
+  function setRhythm(name, opts) {
+    opts = opts || {};
+    rhythm = name;
+    postShock = !!(opts.postShock && name === 'brady');
+    const R = RHYTHMS[name];
+    bpm = opts.bpm || (R.bpm && customBpm) || R.bpm || 72;
+    bpmSlider.disabled = !R.bpm;
+    if (R.bpm) bpmSlider.value = String(bpm);
+    bpmVal.textContent = R.bpm ? String(bpm) : '—';
+
+    stepIdx = 0;
+    pendingType = name === 'vt' ? 'vt' : 'normal';
+    beatSerial = 0;
+    rrHist = [];
+    lastSeenR = null;
+    shownHr = R.bpm || 0;
+    shockT = 0;
+    progT = PROGRESS[name] ? 5 + Math.random() * 7 : 0;
+
+    if (name === 'vf' || name === 'finevf' || name === 'asys') {
+      beats = [];
+      nextR = simT + 0.2;
+    } else {
+      beats = beats.filter((b) => b.r <= simT);
+      nextR = simT + 0.3;
+    }
+    applyRhythmUI(name);
+    buildGrid();
+  }
+
+  function setBpm(v) {
+    bpm = Math.max(30, Math.min(220, +v));
+    customBpm = bpm;   // user-set rate: keep it when the rhythm changes
+    if (!RHYTHMS[rhythm].bpm) return;
+    bpmVal.textContent = String(bpm);
+    const last = lastSeenR;
+    beats = beats.filter((b) => b.r <= simT);
+    rrHist = [];
+    stepIdx = 0;
+    pendingType = rhythm === 'vt' ? 'vt' : 'normal';
+    nextR = last != null ? Math.max(simT + 0.02, last + 60 / bpm) : simT + 0.12;
+  }
+
+  function flashMsg(text, color) {
+    flashSpan.textContent = text;
+    flashSpan.style.color = color || '#ffe9a8';
+    flashEl.classList.remove('go');
+    void flashEl.offsetWidth;
+    flashEl.classList.add('go');
+  }
+
+  function doShock() {
+    if (shockT > 0) return;                           // already discharging
+    shockT = 1.05;
+    const R = RHYTHMS[rhythm];
+    if (rhythm === 'vf' || rhythm === 'finevf') {
+      // shockable: 80% ROSC, otherwise refractory VF
+      shockOutcome = Math.random() < 0.8 ? { kind: 'brady' } : { kind: 'fail' };
+    } else if (rhythm === 'vt') {
+      shockOutcome = { kind: 'brady' };
+    } else if (rhythm === 'asys') {
+      // asystole / PEA: the shock does nothing
+      shockOutcome = { kind: 'none', msg: 'NO EFFECT — ASYSTOLE', color: '#ff9aa5' };
+    } else if (rhythm === 'pea') {
+      // PEA: organised electrical activity but pulseless — a shock does nothing
+      shockOutcome = { kind: 'none', msg: 'NO EFFECT — PEA IS NON-SHOCKABLE', color: '#ff9aa5' };
+    } else {
+      // organised non-shockable rhythm: the shock may stoke a worse arrhythmia, or do nothing
+      if (Math.random() < 0.65) {
+        shockOutcome = { kind: 'convert', to: shockWorse(rhythm) };
+      } else {
+        shockOutcome = { kind: 'none', msg: 'NO EFFECT — STILL ' + R.label.toUpperCase(), color: R.color };
+      }
+    }
+    beats = [];
+    rrHist = [];
+    lastSeenR = null;
+    flashMsg('⚡ 200 J');
+    if (soundOn) {
+      try {
+        tone(170, 0.06, 0.08, 0, 'sawtooth');
+        tone(110, 0.28, 0.06, 0.07, 'sawtooth');
+      } catch (e) {}
+    }
+    updateDom();
+  }
+
+  function togglePause() {
+    paused = !paused;
+    pauseBtn.textContent = paused ? '▶ Resume' : '⏸ Pause';
+    pauseBtn.classList.toggle('on', paused);
+  }
+
+  function toggleDock() {
+    const hidden = document.body.classList.toggle('nodock');
+    dockBtn.textContent = hidden ? '▴ Controls' : '▾ Controls';
+    lastFrame = performance.now();
+    fit();
+  }
+
+  function toggleFullscreen() {
+    try {
+      if (!document.fullscreenElement) {
+        const p = document.documentElement.requestFullscreen();
+        if (p && p.catch) p.catch(() => flashMsg('FULLSCREEN BLOCKED — OPEN IN ITS OWN TAB', '#ffd98a'));
+      } else {
+        const p = document.exitFullscreen();
+        if (p && p.catch) p.catch(() => {});
+      }
+    } catch (err) {
+      flashMsg('FULLSCREEN BLOCKED — OPEN IN ITS OWN TAB', '#ffd98a');
+    }
+  }
+
+  function onBeat(b) {
+    if (shockT > 0) return;
+    if (rhythm === 'pea') return;   // no pulse: no heart pulse, no beep
+    pulseHeart(b.type === 'pvc' ? 1.25 : 1);
+    if (soundOn) {
+      try { playBeep(); } catch (e) {}
+    }
+  }
+
+  /* --------------------------- main loop ------------------------------ */
+  let lastFrame = performance.now();
+
+  function frame(now) {
+    let dt = (now - lastFrame) / 1000;
+    lastFrame = now;
+    if (!(dt > 0)) dt = 0.016;
+    if (dt > 0.05) dt = 0.05;
+
+    if (!paused) {
+      simT += dt;
+
+      if (shockT > 0) {
+        shockT -= dt;
+        if (shockT <= 0) {
+          shockT = 0;
+          const out = shockOutcome;
+          shockOutcome = null;
+          if (out && out.kind === 'brady') {
+            setRhythm('brady', { postShock: true });
+            flashMsg('ROSC — POST-SHOCK BRADYCARDIA', '#5cc8ff');
+          } else if (out && out.kind === 'convert') {
+            const Rnext = RHYTHMS[out.to];
+            setRhythm(out.to);
+            flashMsg('POST-SHOCK → ' + Rnext.label.toUpperCase(), Rnext.color);
+          } else if (out && out.kind === 'fail') {
+            setRhythm(rhythm);
+            flashMsg('NO RESPONSE — SHOCK AGAIN', '#ff9aa5');
+          } else {
+            setRhythm(rhythm);
+            flashMsg(out ? out.msg : 'NO EFFECT', out ? out.color : '#ff9aa5');
+          }
+        }
+      }
+
+      scheduleBeats(simT + 1.2);
+      while (nextSampleT <= simT) {
+        const s = sampleAt(nextSampleT);
+        samples.push({ t: nextSampleT, v: s.v, p: s.p });
+        nextSampleT += 1 / FS;
+      }
+      const tMin = simT - WINDOW - 0.2;
+      let cut = 0;
+      while (cut < samples.length && samples[cut].t < tMin) cut++;
+      if (cut > 0) samples.splice(0, cut);
+
+      // beats that just happened -> HR measurement, heart pulse, beep
+      for (let i = 0; i < beats.length; i++) {
+        const b = beats[i];
+        if (!b.seen && b.r <= simT) {
+          b.seen = true;
+          if (lastSeenR != null && shockT <= 0 && rhythm !== 'vf' && rhythm !== 'finevf' && rhythm !== 'asys') {
+            rrHist.push(b.r - lastSeenR);
+            if (rrHist.length > 5) rrHist.shift();
+          }
+          lastSeenR = b.r;
+          onBeat(b);
+        }
+      }
+      beats = beats.filter((b) => b.r > simT - 1.0);
+
+      // heart rate readout
+      const flatRhythm = (rhythm === 'vf' || rhythm === 'finevf' || rhythm === 'asys');
+      let target = 0;
+      if (!flatRhythm && shockT <= 0) {
+        if (rrHist.length) {
+          let sum = 0;
+          for (let i = 0; i < rrHist.length; i++) sum += rrHist[i];
+          target = 60 / (sum / rrHist.length);
+        } else {
+          target = bpm;
+        }
+      }
+      shownHr += (target - shownHr) * Math.min(1, dt * (flatRhythm ? 9 : 3.2));
+
+      // alarm tone in lethal rhythms
+      if (soundOn && shockT <= 0 && (rhythm === 'vf' || rhythm === 'finevf' || rhythm === 'asys' || rhythm === 'pea')) {
+        alarmT -= dt;
+        if (alarmT <= 0) {
+          alarmT = 0.62;
+          try { playAlarm(); } catch (e) {}
+        }
+      }
+
+      // untreated rhythms deteriorate into worse ones; post-shock brady recovers to sinus
+      if (progT > 0 && shockT <= 0) {
+        progT -= dt;
+        if (progT <= 0) {
+          progT = 0;
+          if (postShock && rhythm === 'brady') {
+            postShock = false;
+            setRhythm('sinus', { bpm: 72 });
+            flashMsg('RECOVERING → SINUS RHYTHM', '#3dff9e');
+          } else {
+            const nextStage = PROGRESS[rhythm];
+            if (nextStage) {
+              setRhythm(nextStage);
+              flashMsg('DETERIORATING → ' + RHYTHMS[nextStage].label.toUpperCase(), RHYTHMS[nextStage].color);
+            }
+          }
+        }
+      }
+
+      updateDom();
+    }
+
+    drawScope();
+    drawPleth();
+    requestAnimationFrame(frame);
+  }
+
+  /* ----------------------------- init --------------------------------- */
+  for (const key of CHIP_ORDER) {
+    const R = RHYTHMS[key];
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = R.label;
+    b.title = R.name;
+    b.style.setProperty('--c', R.color);
+    b.addEventListener('click', () => setRhythm(key));
+    chipsEl.appendChild(b);
+    chipEls[key] = b;
+  }
+
+  bpmSlider.addEventListener('input', () => setBpm(bpmSlider.value));
+  pauseBtn.addEventListener('click', togglePause);
+  dockBtn.addEventListener('click', toggleDock);
+  fsBtn.addEventListener('click', toggleFullscreen);
+
+  const tickClock = () => {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    clockEl.textContent = p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  };
+  tickClock();
+  setInterval(tickClock, 500);
+  defibBtn.addEventListener('click', doShock);
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? '🔊 Beep on' : '🔇 Beep off';
+    soundBtn.classList.toggle('on', soundOn);
+    try {
+      if (soundOn) { ac(); tone(880, 0.06, 0.04, 0, 'sine'); }
+      else if (actx && actx.state === 'running') actx.suspend();
+    } catch (e) {}
+  });
+
+  // repaint after the tab regains visibility or is restored from bfcache
+  window.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { lastFrame = performance.now(); fit(); }
+  });
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted || !document.hidden) { lastFrame = performance.now(); fit(); }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.key === ' ') {
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      e.preventDefault();
+      if (!e.repeat) togglePause();
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    if (e.code === 'KeyH' && !e.repeat) toggleDock();
+    if (e.code === 'KeyF' && !e.repeat) toggleFullscreen();
+  });
+
+  document.addEventListener('fullscreenchange', () => {
+    fsBtn.textContent = document.fullscreenElement ? '⛶ Exit fullscreen' : '⛶ Fullscreen';
+    fit();
+  });
+
+  // initial state
+  const initR = RHYTHMS.sinus;
+  rhythm = 'sinus';
+  traceColor = initR.color;
+  document.documentElement.style.setProperty('--trace', traceColor);
+  bpm = initR.bpm;
+  bpmSlider.value = String(bpm);
+  bpmVal.textContent = String(bpm);
+  statusEl.textContent = initR.name;
+  chipEls.sinus.classList.add('active');
+  applyRhythmUI('sinus');
+  progT = PROGRESS.sinus ? 5 + Math.random() * 7 : 0;
+  prefill();
+  fit();
+  updateDom();
+
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(() => fit());
+    ro.observe(scopeEl);
+    ro.observe(plethCanvas);
+  } else {
+    window.addEventListener('resize', fit);
+  }
+
+  requestAnimationFrame((t) => {
+    lastFrame = t;
+    requestAnimationFrame(frame);
+  });
+
+  // tiny test hook
+  window.__ecg = {
+    state: () => ({
+      rhythm, bpm, shownHr, paused, soundOn, shockT, postShock, shockKind: shockOutcome ? shockOutcome.kind : null, shockTo: shockOutcome ? (shockOutcome.to || null) : null, progT: Math.round(progT * 100) / 100, next: PROGRESS[rhythm] || null, patient: PATIENT_INFO[rhythm] || null,
+      beats: beats.length, samples: samples.length, simT,
+    }),
+    setRhythm, doShock, togglePause,
+    trace: (n) => samples.slice(-(n || 600)).map((s) => [Math.round(s.t * 1000) / 1000, Math.round(s.v * 1000) / 1000]),
+  };
+})();
+</script>
+</body>
+</html>
