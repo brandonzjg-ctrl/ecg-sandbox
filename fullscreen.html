@@ -148,6 +148,11 @@
   .cprhold:hover{background:rgba(255,91,107,.3)}
   .cprhold.down{background:#ff5b6b;color:#210a0d;border-color:#ffd9de;box-shadow:0 0 28px rgba(255,91,107,.7)}
   .chip:disabled{opacity:.28;cursor:default}
+
+  body.cpr footer, body.cpr .dock{display:none}
+  .crexit{display:none;position:absolute;right:16px;top:16px;z-index:6;appearance:none;cursor:pointer;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;color:#ffd9de;background:rgba(20,10,12,.62);border:1px solid rgba(255,91,107,.55);border-radius:999px;padding:8px 14px;backdrop-filter:blur(4px)}
+  body.cpr .crexit{display:inline-flex;align-items:center}
+  .crexit:hover{background:rgba(255,91,107,.25);color:#fff}
 </style>
 </head>
 <body>
@@ -169,6 +174,7 @@
       <div class="alert" id="alert"></div>
       <div class="flash" id="flash"><span></span></div>
       <button type="button" class="cprhold" id="cprhold">🫀 HOLD FOR COMPRESSIONS</button>
+      <button type="button" class="crexit" id="crexit">✕ Exit CPR</button>
     </section>
 
     <aside class="vitals">
@@ -355,6 +361,7 @@
   const defibBtn = $('#defib');
   const cprBtn = $('#cprmode');
   const cprHoldBtn = $('#cprhold');
+  const crexitBtn = $('#crexit');
   const patientEl = $('#patient');
   const plevelEl = $('#plevel');
   const pconEl = $('#pconscious');
@@ -1047,11 +1054,13 @@
       prefill();
       updateCprUI();
       updateDom();
+      fit();
       flashMsg('CPR MODE — FLATLINE ONLY', '#ff5b6b');
     } else {
       for (const k in chipEls) chipEls[k].disabled = false;
       setRhythm(cprPrev || 'sinus');
       prefill();
+      fit();
       updateDom();
     }
   }
@@ -1338,6 +1347,7 @@
   bpmSlider.addEventListener('input', () => setBpm(bpmSlider.value));
   pauseBtn.addEventListener('click', togglePause);
   cprBtn.addEventListener('click', () => setCprMode(!cprMode));
+  crexitBtn.addEventListener('click', () => setCprMode(false));
   cprHoldBtn.addEventListener('pointerdown', (e) => {
     if (!cprMode) return;
     e.preventDefault();
