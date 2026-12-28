@@ -122,6 +122,12 @@
   .p-feels{font-size:12px;line-height:1.4;color:#cdeee0;border-top:1px solid var(--line);padding-top:7px}
   .p-feels b{color:#7a9f8d;font-weight:700;letter-spacing:.06em;margin-right:5px}
   .p-action{font-size:11.5px;font-weight:700;line-height:1.4;color:#ffd98a}
+
+  .cprhold{display:none;position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:5;appearance:none;cursor:pointer;font:inherit;font-size:13px;font-weight:800;letter-spacing:.06em;color:#fff;background:rgba(255,91,107,.18);border:1.5px solid rgba(255,91,107,.75);border-radius:999px;padding:11px 20px;backdrop-filter:blur(4px);touch-action:none;user-select:none;-webkit-user-select:none;white-space:nowrap}
+  body.cpr .cprhold{display:inline-flex;align-items:center;gap:8px}
+  .cprhold:hover{background:rgba(255,91,107,.3)}
+  .cprhold.down{background:#ff5b6b;color:#210a0d;border-color:#ffd9de;box-shadow:0 0 28px rgba(255,91,107,.7)}
+  .chip:disabled{opacity:.28;cursor:default}
 </style>
 </head>
 <body>
@@ -137,6 +143,7 @@
       <canvas id="ecg"></canvas>
       <div class="alert" id="alert"></div>
       <div class="flash" id="flash"><span></span></div>
+      <button type="button" class="cprhold" id="cprhold">🫀 HOLD FOR COMPRESSIONS</button>
     </section>
 
     <aside class="side">
@@ -182,10 +189,11 @@
         <a class="btn" href="fullscreen.html">⛶ Fullscreen</a>
         <button type="button" class="btn" id="pause">⏸ Pause</button>
         <button type="button" class="btn" id="sound">🔇 Beep off</button>
+        <button type="button" class="btn" id="cprmode">🫀 CPR mode</button>
         <button type="button" class="btn defib" id="defib">⚡ Defibrillate</button>
       </div>
     </div>
-    <div class="hint">Click a rhythm to switch · Space = pause · Untreated rhythms deteriorate every 5–12 s · Shock: VF/VT → post-shock brady → sinus; other rhythms may worsen or do nothing. · The rate you set carries across rhythms.</div>
+    <div class="hint">Click a rhythm to switch · Space = pause · Untreated rhythms deteriorate every 5–12 s · Shock: VF/VT → post-shock brady → sinus; other rhythms may worsen or do nothing. · The rate you set carries across rhythms. · 🫀 CPR mode = flatline practice: hold the CPR button (or Space) to compress.</div>
   </footer>
 </div>
 
@@ -199,6 +207,7 @@
 
   const FS = 240;            // internal sample rate (Hz)
   const WINDOW = 6.0;        // seconds of trace visible on screen
+  const CPR_RATE = 110;      // compression rate (per min) in CPR-only mode
 
   const RHYTHMS = {
     sinus: { label: 'Sinus', name: 'NORMAL SINUS RHYTHM', bpm: 72, color: '#3dff9e', spo2: 98, resp: 14, pr: '158', qrs: '88' },
@@ -318,6 +327,8 @@
   const pauseBtn = $('#pause');
   const soundBtn = $('#sound');
   const defibBtn = $('#defib');
+  const cprBtn = $('#cprmode');
+  const cprHoldBtn = $('#cprhold');
   const patientEl = $('#patient');
   const plevelEl = $('#plevel');
   const pconEl = $('#pconscious');
@@ -351,6 +362,11 @@
   let postShock = false;   // true while in post-shock bradycardia (recovers to sinus)
   let customBpm = null;   // rate set by the slider — carries across rhythm changes
   let actx = null;
+  let cprMode = false;   // flatline + compressions only
+  let cprDown = false;   // compressions being delivered right now
+  let cprStart = 0;      // simT when the current compression run began
+  let cprPrev = 'sinus'; // rhythm to return to when leaving CPR mode
+  let cprLastPh = 0;
 
   /* --------------------------- canvas sizing -------------------------- */
   let cssW = 800, cssH = 360;
@@ -711,6 +727,19 @@
   function sampleAt(t) {
     if (shockT > 0) return { v: 0, p: 0 };
 
+    if (cprMode) {
+      // flatline; while the CPR control is held, draw compression artefact + generated pulse
+      let y = 0.008 * Math.sin(2 * Math.PI * t / 3.1) + (Math.random() - 0.5) * 0.004;
+      let p = 0;
+      if (cprDown) {
+        let ph = ((t - cprStart) * CPR_RATE / 60) % 1;
+        if (ph < 0) ph += 1;
+        y += 0.95 * (gauss(ph - 0.16, 0.050) - 0.45 * gauss(ph - 0.31, 0.065) + 0.20 * gauss(ph - 0.56, 0.11));
+        p += 0.72 * gauss(ph - 0.30, 0.10);
+      }
+      return { v: y, p: Math.min(1, p) };
+    }
+
     if (rhythm === 'vf') {
       const wander = 0.012 * Math.sin(2 * Math.PI * t / 4.4);
       return { v: vfibWave(t) + wander, p: (Math.random() - 0.5) * 0.02 };
@@ -866,6 +895,16 @@
 
   function updateDom() {
     const R = RHYTHMS[rhythm];
+    if (cprMode) {
+      setText(hrEl, 'hr', cprDown ? String(CPR_RATE) : '—');
+      setText(spo2El, 'spo2', '—');
+      setText(respEl, 'resp', '—');
+      setText(qrsEl, 'qrs', '—');
+      setText(prEl, 'pr', '—');
+      spo2Tile.classList.remove('bad', 'warn');
+      hrCard.classList.toggle('flat', !cprDown);
+      return;
+    }
     const flat = (rhythm === 'vf' || rhythm === 'finevf' || rhythm === 'asys' || shockT > 0);
     setText(hrEl, 'hr', (flat || shownHr < 0.5) ? '—' : String(Math.round(shownHr)));
     setText(spo2El, 'spo2', (R.spo2 == null || shockT > 0) ? '—' : String(R.spo2));
@@ -901,6 +940,77 @@
     pactionEl.textContent = 'DO: ' + P.action;
   }
 
+  const CPR_PATIENT = {
+    idle: { level: 'CARDIAC ARREST — FLATLINE', sev: 'bad', conscious: 'UNCONSCIOUS', pulse: 'NO PULSE', breathing: 'NO BREATHING', feels: 'Nothing — flatline. With no compressions there is no blood flow at all.', action: 'START CPR NOW — press and hold the CPR button (or hold Space).' },
+    comp: { level: 'CPR IN PROGRESS — COMPRESSIONS', sev: 'warn', conscious: 'UNCONSCIOUS', pulse: 'Compression-generated circulation only', breathing: 'No breathing — rescue breaths if trained', feels: 'Nothing — unresponsive; your compressions are pushing blood around for the heart.', action: 'Keep compressions going at 100–120/min and do not stop; get an AED and call for help.' },
+  };
+
+  function setPatientFrom(P) {
+    patientEl.classList.remove('warn', 'bad');
+    if (P.sev === 'warn') patientEl.classList.add('warn');
+    if (P.sev === 'bad') patientEl.classList.add('bad');
+    plevelEl.textContent = P.level;
+    pconEl.textContent = P.conscious;
+    pconEl.classList.toggle('out', /UNCONSCIOUS/i.test(P.conscious));
+    ppulseEl.textContent = P.pulse;
+    pbreathEl.textContent = P.breathing;
+    pfeelsEl.textContent = P.feels;
+    pactionEl.textContent = 'DO: ' + P.action;
+  }
+
+  function updateCprUI() {
+    if (!cprMode) return;
+    const R = RHYTHMS.asys;
+    statusEl.textContent = cprDown ? 'CPR IN PROGRESS — COMPRESSIONS' : 'ASYSTOLE — FLATLINE';
+    statusEl.classList.add('alert');
+    alertEl.textContent = cprDown ? '🫀 CPR IN PROGRESS — COMPRESSIONS AT ' + CPR_RATE + '/MIN · DO NOT STOP' : R.alert;
+    alertEl.classList.add('show');
+    setPatientFrom(cprDown ? CPR_PATIENT.comp : CPR_PATIENT.idle);
+    cprHoldBtn.classList.toggle('down', cprDown);
+    cprHoldBtn.textContent = cprDown ? '🫀 COMPRESSIONS — KEEP HOLDING' : '🫀 HOLD FOR COMPRESSIONS';
+  }
+
+  function startCprHold() {
+    if (!cprMode || cprDown) return;
+    cprStart = simT;
+    cprLastPh = 0;
+    cprDown = true;
+    updateCprUI();
+    updateDom();
+  }
+
+  function endCprHold() {
+    if (!cprDown) return;
+    cprDown = false;
+    updateCprUI();
+    updateDom();
+  }
+
+  function setCprMode(on) {
+    if (on === cprMode) return;
+    cprMode = on;
+    cprDown = false;
+    document.body.classList.toggle('cpr', cprMode);
+    cprBtn.textContent = cprMode ? '🫀 Exit CPR' : '🫀 CPR mode';
+    cprBtn.classList.toggle('on', cprMode);
+    if (cprMode) {
+      cprPrev = rhythm === 'asys' ? 'sinus' : rhythm;
+      setRhythm('asys');
+      for (const k in chipEls) chipEls[k].disabled = true;
+      bpmSlider.disabled = true;
+      defibBtn.disabled = true;
+      prefill();
+      updateCprUI();
+      updateDom();
+      flashMsg('CPR MODE — FLATLINE ONLY', '#ff5b6b');
+    } else {
+      for (const k in chipEls) chipEls[k].disabled = false;
+      setRhythm(cprPrev || 'sinus');
+      prefill();
+      updateDom();
+    }
+  }
+
   function applyRhythmUI(name) {
     const R = RHYTHMS[name];
     traceColor = R.color;
@@ -915,11 +1025,13 @@
       alertEl.classList.remove('show');
     }
     for (const k in chipEls) chipEls[k].classList.toggle('active', k === name);
-    defibBtn.disabled = false;   // shock is always available
+    defibBtn.disabled = cprMode;   // shock is always available except in CPR-only mode
+    if (cprMode) updateCprUI();
     domCache.hr = domCache.spo2 = domCache.resp = domCache.qrs = domCache.pr = null;
   }
 
   function setRhythm(name, opts) {
+    if (cprMode && name !== 'asys') return;   // locked to flatline in CPR mode
     opts = opts || {};
     rhythm = name;
     postShock = !!(opts.postShock && name === 'brady');
@@ -971,6 +1083,7 @@
   }
 
   function doShock() {
+    if (cprMode) return;   // no shocks in CPR-only mode
     if (shockT > 0) return;                           // already discharging
     shockT = 1.05;
     const R = RHYTHMS[rhythm];
@@ -1095,6 +1208,11 @@
         }
       }
       shownHr += (target - shownHr) * Math.min(1, dt * (flatRhythm ? 9 : 3.2));
+      if (cprMode && cprDown) {
+        const cph = ((simT - cprStart) * CPR_RATE / 60) % 1;
+        if (cph < cprLastPh) pulseHeart(1);
+        cprLastPh = cph;
+      }
 
       // alarm tone in lethal rhythms
       if (soundOn && shockT <= 0 && (rhythm === 'vf' || rhythm === 'finevf' || rhythm === 'asys' || rhythm === 'pea')) {
@@ -1148,6 +1266,17 @@
 
   bpmSlider.addEventListener('input', () => setBpm(bpmSlider.value));
   pauseBtn.addEventListener('click', togglePause);
+  cprBtn.addEventListener('click', () => setCprMode(!cprMode));
+  cprHoldBtn.addEventListener('pointerdown', (e) => {
+    if (!cprMode) return;
+    e.preventDefault();
+    try { cprHoldBtn.setPointerCapture(e.pointerId); } catch (err) {}
+    startCprHold();
+  });
+  cprHoldBtn.addEventListener('pointerup', endCprHold);
+  cprHoldBtn.addEventListener('pointercancel', endCprHold);
+  cprHoldBtn.addEventListener('lostpointercapture', endCprHold);
+  cprHoldBtn.addEventListener('contextmenu', (e) => e.preventDefault());
   defibBtn.addEventListener('click', doShock);
   soundBtn.addEventListener('click', () => {
     soundOn = !soundOn;
@@ -1172,8 +1301,12 @@
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
       e.preventDefault();
-      if (!e.repeat) togglePause();
+      if (cprMode) startCprHold();
+      else if (!e.repeat) togglePause();
     }
+  });
+  window.addEventListener('keyup', (e) => {
+    if ((e.code === 'Space' || e.key === ' ') && cprMode) endCprHold();
   });
 
   // initial state
@@ -1208,10 +1341,10 @@
   // tiny test hook
   window.__ecg = {
     state: () => ({
-      rhythm, bpm, shownHr, paused, soundOn, shockT, postShock, shockKind: shockOutcome ? shockOutcome.kind : null, shockTo: shockOutcome ? (shockOutcome.to || null) : null, progT: Math.round(progT * 100) / 100, next: PROGRESS[rhythm] || null, patient: PATIENT_INFO[rhythm] || null,
+      rhythm, bpm, shownHr, paused, cprMode, cprDown, soundOn, shockT, postShock, shockKind: shockOutcome ? shockOutcome.kind : null, shockTo: shockOutcome ? (shockOutcome.to || null) : null, progT: Math.round(progT * 100) / 100, next: PROGRESS[rhythm] || null, patient: PATIENT_INFO[rhythm] || null,
       beats: beats.length, samples: samples.length, simT,
     }),
-    setRhythm, doShock, togglePause,
+    setRhythm, doShock, togglePause, setCprMode, startCprHold, endCprHold,
     trace: (n) => samples.slice(-(n || 600)).map((s) => [Math.round(s.t * 1000) / 1000, Math.round(s.v * 1000) / 1000]),
   };
 })();
