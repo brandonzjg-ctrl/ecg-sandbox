@@ -2,6 +2,8 @@
 
 A self-contained, single-file ECG monitor simulator — no build step, no dependencies. Open `index.html` in any browser.
 
+**Live:** https://brandonzjg-ctrl.github.io/ecg-sandbox/  ·  **Source:** https://github.com/brandonzjg-ctrl/ecg-sandbox
+
 - **`index.html`** — windowed monitor with a **⛶ Fullscreen** link.
 - **`fullscreen.html`** — full-viewport monitor optimized for a second screen: **F** native fullscreen, **H** hides the controls dock, live clock.
 
