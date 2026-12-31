@@ -10,7 +10,7 @@ A self-contained, single-file ECG monitor simulator — no build step, no depend
 ## Features
 
 - Scrolling Lead II trace at 25 mm/s with 1 mV calibration, ECG grid, and pulse-oximetry (pleth) waveform.
-- 16 rhythms: Sinus, Bradycardia, Tachycardia, SVT, ATach, AFlutter, AFib, STEMI, PVCs, Triplet runs, AV Fusion, VTach, Coarse VFib, Fine VFib, Asystole, and PEA (pulseless electrical activity).
+- 17 rhythms: Sinus, Bradycardia, Tachycardia, SVT, ATach, AFlutter, AFib, STEMI, PVCs, Couplet (one sinus beat with a P wave, two wide QRS complexes, then a pause), Triplet runs, AV Fusion, VTach, Coarse VFib, Fine VFib, Asystole, and PEA (pulseless electrical activity).
 - Untreated rhythms deteriorate along a ladder every 5–12 seconds (e.g. sinus → tachycardia → SVT → … → VF → fine VF → asystole).
 - **Defibrillate** anywhere: VF/VT respond (ROSC → post-shock bradycardia → sinus), asystole and PEA are non-shockable, and a mis-aimed shock on an organised rhythm can make things worse.
 - **Rate slider** — your chosen rate carries across rhythm changes.

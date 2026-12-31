@@ -252,6 +252,7 @@
     fuse: { label: 'AV Fusion', name: 'ATRIOVENTRICULAR FUSION — ATRIA & VENTRICLES CONTRACT TOGETHER', bpm: 156, color: '#c08cff', spo2: 89, resp: 22, pr: '—', qrs: '148', alert: '⚠ AV FUSION — ATRIA AND VENTRICLES FIRING AT ONCE (DO NOT SHOCK)' },
     stemi: { label: 'STEMI', name: 'ST-ELEVATION MI — HYPERACUTE T WAVES', bpm: 104, color: '#d6a8ff', spo2: 94, resp: 20, pr: '152', qrs: '96', alert: '⚠ ST-ELEVATION MI — T WAVES TALL AND ELEVATED (DO NOT SHOCK)' },
     pvc: { label: 'PVCs', name: 'PREMATURE VENTRICULAR CONTRACTIONS', bpm: 68, color: '#ffa24a', spo2: 97, resp: 14, pr: '—', qrs: '88/154' },
+    couplet: { label: 'Couplet', name: 'VENTRICULAR COUPLET — 1 SINUS BEAT (P WAVE) + 2 WIDE QRS + PAUSE', bpm: 70, color: '#ffd98a', spo2: 97, resp: 14, pr: '—', qrs: '88/156' },
     triplet: { label: 'Triplet', name: 'TRIPLET RUNS — 2 SINUS + 3 WIDE', bpm: 70, color: '#ff963f', spo2: 97, resp: 14, pr: '—', qrs: '88/156' },
     vt: { label: 'VTach', name: 'VENTRICULAR TACHYCARDIA', bpm: 172, color: '#ff7448', spo2: 86, resp: 19, pr: '—', qrs: '168', alert: '⚠ VENTRICULAR TACHYCARDIA — UNSTABLE' },
     vf: { label: 'Coarse VFib', name: 'VENTRICULAR FIBRILLATION — COARSE', bpm: 0, color: '#ff4d5e', spo2: null, resp: null, pr: '—', qrs: '—', alert: '⚠ COARSE VENTRICULAR FIBRILLATION — DEFIBRILLATE' },
@@ -272,6 +273,7 @@
     fuse:     { level: 'CRITICAL — AV FUSION', sev: 'bad', conscious: 'Awake, pale, dizzy', pulse: 'Fast, weak — the chambers empty poorly', breathing: 'Fast, breathless', feels: 'The atria and the ventricles squeeze at the very same instant, so the heart barely fills between beats — pounding, chest tightness, light-headedness, breathless.', action: 'Do NOT shock — not shockable. Sit them down, monitor, call for urgent help; it can tip into VT.' },
     stemi:    { level: 'CRITICAL — HEART ATTACK', sev: 'bad', conscious: 'Awake, pale, cold sweat', pulse: 'Fast, weak, thready', breathing: 'Fast, shallow', feels: 'Crushing chest pain spreading to the left arm and jaw, breathless, sweating — the T waves are tall and the ST segments sit above the baseline.', action: 'Do NOT shock — this rhythm is not shockable. Call for help, give aspirin, keep still, oxygen if short of breath, and get to a cath lab now.' },
     pvc:      { level: 'STABLE', sev: 'ok',   conscious: 'Awake & alert', pulse: 'Regular with extra thumps', breathing: 'Normal', feels: 'Occasional “thump-thump… pause” — a skipped beat, then a bigger one.', action: 'Usually just observe. Reassure.' },
+    couplet:  { level: 'UNSTABLE — COUPLETS', sev: 'warn', conscious: 'Awake, may feel light-headed', pulse: 'Sinus beat, then a pair of wide extra beats, then a pause', breathing: 'Normal', feels: 'A normal beat, then two heavy thumps in a row, then a long pause. Light-headed after a spell of them.', action: 'Monitor closely — couplets can build into triplet runs or VT. Sit them down and get help if they keep coming.' },
     triplet:  { level: 'UNSTABLE — BURSTS', sev: 'bad', conscious: 'Awake now — can black out', pulse: 'Bursts of 3 fast wide beats', breathing: 'Normal', feels: 'Thumping bursts then a pause. Light-headed, warning sign it can tip into VT.', action: 'Monitor closely — this can progress to VT/VF. Be ready to shock.' },
     vt:       { level: 'UNSTABLE — CRITICAL', sev: 'bad', conscious: 'UNCONSCIOUS if sustained', pulse: 'No effective pulse / very weak', breathing: 'Stopping / gasping', feels: 'No warning — sudden blackout. The heart is beating fast but pumping nothing useful.', action: 'SHOCKABLE: defibrillate now + CPR. Do not wait.' },
     vf:       { level: 'CARDIAC ARREST', sev: 'bad', conscious: 'UNCONSCIOUS', pulse: 'NO PULSE', breathing: 'NO BREATHING (agonal gasps)', feels: 'Nothing — sudden collapse. The heart quivers instead of pumping.', action: 'CPR + DEFIBRILLATE immediately. Shockable.' },
@@ -279,7 +281,7 @@
     asys:     { level: 'CARDIAC ARREST', sev: 'bad', conscious: 'UNCONSCIOUS', pulse: 'NO PULSE', breathing: 'NO BREATHING', feels: 'Nothing — the heart has stopped entirely. Flatline.', action: 'CPR + epinephrine. Shocking does NOT work in asystole.' },
     pea:      { level: 'CARDIAC ARREST — PEA', sev: 'bad', conscious: 'UNCONSCIOUS', pulse: 'NO PULSE — organised electrical beats only', breathing: 'NO BREATHING (agonal gasps)', feels: 'Nothing — collapsed and unresponsive, even though the monitor shows organised beats. The heart is beating electrically but pumping no blood.', action: 'CPR + epinephrine now. NON-SHOCKABLE — a shock does nothing; find and treat the cause.' },
   };
-  const CHIP_ORDER = ['sinus', 'brady', 'tachy', 'svt', 'atach', 'aflutter', 'afib', 'stemi', 'pvc', 'triplet', 'fuse', 'vt', 'vf', 'finevf', 'asys', 'pea'];
+  const CHIP_ORDER = ['sinus', 'brady', 'tachy', 'svt', 'atach', 'aflutter', 'afib', 'stemi', 'pvc', 'couplet', 'triplet', 'fuse', 'vt', 'vf', 'finevf', 'asys', 'pea'];
 
   // each untreated rhythm deteriorates into a worse one
   const PROGRESS = {
@@ -292,6 +294,7 @@
     afib: 'triplet',
     stemi: 'vt',
     pvc: 'triplet',
+    couplet: 'triplet',
     triplet: 'fuse',
     fuse: 'vt',
     vt: 'vf',
@@ -672,7 +675,7 @@
       else if (rhythm === 'svt') type = 'svt';
       else if (rhythm === 'atach') type = 'atach';
       else if (rhythm === 'aflutter') type = 'flutter';
-      else if (type === 'pvc' && rhythm !== 'pvc' && rhythm !== 'triplet' && rhythm !== 'stemi') type = 'normal';
+      else if (type === 'pvc' && rhythm !== 'pvc' && rhythm !== 'couplet' && rhythm !== 'triplet' && rhythm !== 'stemi') type = 'normal';
 
       let amp;
       if (type === 'pvc') amp = 1;
@@ -700,6 +703,22 @@
         const gm = PVC_GAPS[stepIdx % PVC_GAPS.length];
         gap = rrBase * gm * (1 + rsaAmp() * Math.sin(nextR * 2 * Math.PI / 4.4));
         pendingType = gm === 0.62 ? 'pvc' : 'normal';
+        stepIdx++;
+      } else if (rhythm === 'couplet') {
+        // 1 normal sinus beat (P wave), then a COUPLET of 2 wide QRS complexes, then a pause
+        const step = stepIdx % 3;
+        const runGap = Math.max(0.25, 0.40 * rrBase);
+        if (step === 0) {
+          gap = rrBase * 0.62;               // the first wide QRS lands early
+          pendingType = 'pvc';
+        } else if (step === 1) {
+          gap = runGap;                      // the second wide QRS of the couplet
+          pendingType = 'pvc';
+        } else {
+          gap = Math.min(2.4, Math.max(0.45 * rrBase,
+            3 * rrBase - (0.62 * rrBase + runGap)));   // pause after the couplet
+          pendingType = 'normal';
+        }
         stepIdx++;
       } else if (rhythm === 'triplet') {
         // 2 normal sinus beats, then a 3-beat salvo of wide PVCs, then a pause
@@ -1262,7 +1281,7 @@
           b.seen = true;
           if (lastSeenR != null && shockT <= 0 && rhythm !== 'vf' && rhythm !== 'finevf' && rhythm !== 'asys') {
             rrHist.push(b.r - lastSeenR);
-            if (rrHist.length > 5) rrHist.shift();
+            if (rrHist.length > (rhythm === 'couplet' ? 3 : 5)) rrHist.shift();
           }
           lastSeenR = b.r;
           onBeat(b);
