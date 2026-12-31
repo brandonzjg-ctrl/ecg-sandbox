@@ -49,7 +49,7 @@
   .flash.go{animation:flashGo 1.35s ease-out forwards}
   @keyframes flashGo{0%{opacity:0;transform:scale(.84)}12%{opacity:1;transform:scale(1.04)}65%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.05)}}
 
-  aside.vitals{width:clamp(250px,22vw,370px);flex:none;display:flex;flex-direction:column;gap:10px;min-height:0}
+  aside.vitals{width:clamp(250px,22vw,370px);flex:none;display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
   .hrcard{position:relative;border-radius:16px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(16,32,26,.92),rgba(9,20,16,.92));padding:15px 18px 14px;overflow:hidden;flex:none}
   .hrcard::after{content:'';position:absolute;inset:auto -30% -70% -30%;height:44%;background:radial-gradient(closest-side,var(--trace),transparent);opacity:.11;pointer-events:none}
   .hlabel{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;letter-spacing:.18em;color:#84ab98}
@@ -60,7 +60,7 @@
   .hrcard.flat .hnum{color:#7c8f85;text-shadow:none}
   .hrcard.flat .hlabel svg{color:#7c8f85;filter:none}
   .hrcard.flat #pleth{opacity:.5}
-  .tiles{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px;min-height:0}
+  .tiles{flex:1 1 0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px;min-height:174px}
   .tile{border-radius:14px;border:1px solid var(--line);background:var(--panel);padding:10px 14px;display:flex;flex-direction:column;justify-content:center;gap:5px;min-height:0;overflow:hidden}
   .tlabel{font-size:11px;font-weight:700;letter-spacing:.16em;color:#7a9f8d}
   .tval{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(26px,2.5vw,42px);font-weight:700;color:#e7fff2;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.05}
@@ -90,6 +90,16 @@
   @keyframes defibGlow{50%{box-shadow:0 0 20px -4px rgba(255,200,90,.8)}}
   .hint{font-size:11px;color:#66897a;letter-spacing:.02em}
 
+  /* short desktop windows (1280x800, 1366x768, ...): keep the SpO2/RR/QRS/PR tiles
+     from being crushed by the dock — compact the HR card, keep tiles at 156px min,
+     let the patient card shrink and scroll instead */
+  @media (max-height: 960px) and (min-width: 901px){
+    .hnum{font-size:76px}
+    #pleth{height:38px;margin-top:6px}
+    .hrcard{padding:10px 14px}
+    .tile{padding:8px 12px}
+    .tval{font-size:26px}
+  }
   @media (max-height: 640px) and (min-width: 901px){
     .hnum{font-size:76px}
     #pleth{height:36px;margin-top:6px}
@@ -127,7 +137,7 @@
     .tile .tval{font-size:26px}
   }
 
-  .patient{border-radius:14px;border:1px solid var(--line);background:var(--panel);padding:12px 14px;display:flex;flex-direction:column;gap:7px;flex:none;min-height:0;overflow:auto}
+  .patient{border-radius:14px;border:1px solid var(--line);background:var(--panel);padding:12px 14px;display:flex;flex-direction:column;gap:7px;flex:0 1 auto;min-height:120px;overflow:auto}
   .patient .ph{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;letter-spacing:.16em;color:#84ab98}
   .patient .pdot{width:9px;height:9px;border-radius:50%;background:#3dff9e;box-shadow:0 0 9px #3dff9e;flex:none}
   .patient.warn .pdot{background:#ffb14d;box-shadow:0 0 9px #ffb14d}
