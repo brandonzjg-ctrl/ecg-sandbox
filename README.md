@@ -23,3 +23,13 @@ A self-contained, single-file ECG monitor simulator — no build step, no depend
 ## Disclaimer
 
 This is an educational simulation for playing with ECG waveforms. It is not a medical device and must not be used for clinical decisions or training on real patients.
+
+## Entry gate
+
+The page opens with the same one-time entry gate as the hub (brandonzjg-ctrl.github.io): player
+name, birthdate, parent/guardian's Gmail when under 13, Valley Policies tick, then a 6-digit seal
+code shown on the slip. The card is stored in `localStorage` `sandbox-hub-card-v1`, shared with the
+hub and the other sandboxes on GitHub Pages, so entering on any one of them signs you in
+everywhere and the browser remembers you. `window.__gate.status()` → `'passed' | 'pending'`,
+`window.__gate.state()`, `window.__gatePass()` hook. The `<!-- sandbox-gate:start -->` block sits
+right after `<meta charset>` and blocks the game's keys while it is up.
