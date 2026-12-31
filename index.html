@@ -61,6 +61,78 @@
   .tile.warn .tval{color:#ffb14d}
   .tile.bad .tval{color:#ff5b6b}
 
+  /* ---- heart-in-this-mode square inset (bottom-right of the scope) ---- */
+  #hearttile{position:absolute;right:14px;bottom:14px;z-index:4;--hs:128px;width:var(--hs);min-height:var(--hs);padding:8px 10px;border-radius:14px;border:1px solid rgba(140,230,180,.22);background:rgba(6,15,11,.76);backdrop-filter:blur(4px);display:flex;flex-direction:column;gap:2px;pointer-events:none;overflow:hidden}
+  #hearttile .tlabel{font-size:8.5px;letter-spacing:.14em;line-height:1.2;color:#84ab98;text-align:center}
+  #hearttile.warn .tlabel{color:#ffce8a}
+  #hearttile.bad .tlabel{color:#ff9aa6}
+  #hearttile .hstage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:1;min-height:0;padding-top:2px}
+  #hearttile .hart{width:60px;height:60px;flex:none;overflow:visible}
+  #hearttile .hcap{font-size:9.5px;line-height:1.25;text-align:center;color:#cdeee0}
+  #hearttile.warn .hcap{color:#ffe6c2}
+  #hearttile.bad .hcap{color:#ffc9cf}
+  @media (max-height:840px) and (min-width:761px){ #hearttile{--hs:116px;right:12px;bottom:12px;padding:7px 9px} #hearttile .hart{width:52px;height:52px} #hearttile .hcap{font-size:9px} }
+  @media (max-width:760px){ #hearttile{--hs:104px;right:10px;bottom:10px;padding:6px 8px} #hearttile .hart{width:46px;height:46px} #hearttile .hcap{font-size:8.5px} #hearttile .tlabel{font-size:7.5px} }
+  @media (max-width:520px){ #hearttile{--hs:92px;right:8px;bottom:8px;padding:5px 7px} #hearttile .hart{width:38px;height:38px} #hearttile .hcap{font-size:8px} #hearttile .tlabel{font-size:7px;letter-spacing:.1em} }
+  @media (max-width:760px){ body.cpr #hearttile{display:none} }
+.hart{overflow:visible;filter:drop-shadow(0 0 7px rgba(255,90,110,.35))}
+.hart .part{display:none}
+.hart .glove{transform-box:view-box;transform-origin:60px 82px}
+.hart .coron{fill:none;stroke:#ffc7b8;stroke-width:2.4;stroke-linecap:round;opacity:.8}
+@keyframes hb{0%{transform:scale(1)}10%{transform:scale(1.075)}20%{transform:scale(.985)}34%{transform:scale(1)}100%{transform:scale(1)}}
+@keyframes hbIrr{0%{transform:scale(1)}6%{transform:scale(1.07)}14%{transform:scale(.99)}22%{transform:scale(1)}44%{transform:scale(1.055)}52%{transform:scale(.99)}60%{transform:scale(1)}74%{transform:scale(1.03)}86%{transform:scale(1)}100%{transform:scale(1)}}
+@keyframes hbFuse{0%{transform:scale(1)}18%{transform:scale(1.1,.9)}44%{transform:scale(.94,1.05)}70%{transform:scale(1)}100%{transform:scale(1)}}
+@keyframes hbEct1{0%{transform:scale(1)}7%{transform:scale(1.06)}16%{transform:scale(1)}50%{transform:scale(1)}60%{transform:scale(1.14,.94)}72%{transform:scale(1)}100%{transform:scale(1)}}
+@keyframes hbEct2{0%{transform:scale(1)}6%{transform:scale(1.06)}14%{transform:scale(1)}40%{transform:scale(1)}48%{transform:scale(1.13,.94)}56%{transform:scale(1)}61%{transform:scale(1.13,.94)}70%{transform:scale(1)}100%{transform:scale(1)}}
+@keyframes quiver{0%{transform:translate(0,0) rotate(0deg)}25%{transform:translate(.8px,-.6px) rotate(.9deg)}50%{transform:translate(-.9px,.5px) rotate(-1deg)}75%{transform:translate(.6px,.7px) rotate(.6deg)}100%{transform:translate(0,0) rotate(0deg)}}
+@keyframes flut{to{stroke-dashoffset:-33}}
+@keyframes isch{0%,100%{opacity:.82}50%{opacity:1}}
+@keyframes spark{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes press{0%,100%{transform:translateY(0)}30%{transform:translateY(4px)}}
+@keyframes hbc{0%{transform:scale(1,1)}30%{transform:scale(1.1,.85)}60%{transform:scale(1,1)}100%{transform:scale(1,1)}}
+.hearttile[data-r="sinus"] .glove{animation:hb var(--beat,.83s) ease-out infinite}
+.hearttile[data-r="brady"] .glove{animation:hb var(--beat,1.36s) ease-out infinite}
+.hearttile[data-r="brady"] .hourglass{display:block}
+.hearttile[data-r="tachy"] .glove{animation:hb var(--beat,.44s) ease-out infinite}
+.hearttile[data-r="tachy"] .fast,.hearttile[data-r="tachy"] .fastr{display:block}
+.hearttile[data-r="svt"] .glove{animation:hb var(--beat,.32s) ease-out infinite}
+.hearttile[data-r="svt"] .fast,.hearttile[data-r="svt"] .fastr,.hearttile[data-r="svt"] .fastmore,.hearttile[data-r="svt"] .fastmorer,.hearttile[data-r="svt"] .ring{display:block}
+.hearttile[data-r="atach"] .glove{animation:hb var(--beat,.36s) ease-out infinite}
+.hearttile[data-r="atach"] .fast,.hearttile[data-r="atach"] .fastr{display:block}
+.hearttile[data-r="atach"] .sq-atach{display:block}
+.hearttile[data-r="aflutter"] .glove{animation:hb var(--beat,.4s) ease-out infinite}
+.hearttile[data-r="aflutter"] .sq-flutter{display:block;stroke-dasharray:7 4;animation:flut .25s linear infinite}
+.hearttile[data-r="afib"] .glove{animation:hbIrr var(--beat,.54s) ease-in-out infinite}
+.hearttile[data-r="afib"] .sq-afib{display:block}
+.hearttile[data-r="fuse"] .glove{animation:hbFuse var(--beat,.38s) ease-in-out infinite}
+.hearttile[data-r="fuse"] .fusemark{display:block}
+.hearttile[data-r="stemi"] .glove{animation:hb var(--beat,.58s) ease-out infinite}
+.hearttile[data-r="stemi"] .ischemia{display:block;animation:isch 1.6s ease-in-out infinite}
+.hearttile[data-r="stemi"] .clot{display:block}
+.hearttile[data-r="pvc"] .glove{animation:hbEct1 calc(var(--beat,.88s)*1.5) linear infinite}
+.hearttile[data-r="pvc"] .sp1{display:block}
+.hearttile[data-r="couplet"] .glove{animation:hbEct2 calc(var(--beat,.86s)*1.5) linear infinite}
+.hearttile[data-r="couplet"] .sp1,.hearttile[data-r="couplet"] .sp2{display:block}
+.hearttile[data-r="triplet"] .glove{animation:hbEct2 calc(var(--beat,.86s)*1.3) linear infinite}
+.hearttile[data-r="triplet"] .sp1,.hearttile[data-r="triplet"] .sp2,.hearttile[data-r="triplet"] .sp3{display:block}
+.hearttile[data-r="vt"] .glove{animation:hb var(--beat,.35s) ease-out infinite}
+.hearttile[data-r="vt"] .sq-vt,.hearttile[data-r="vt"] .fast,.hearttile[data-r="vt"] .fastr,.hearttile[data-r="vt"] .fastmore,.hearttile[data-r="vt"] .fastmorer,.hearttile[data-r="vt"] .ring{display:block}
+.hearttile[data-r="vf"] .glove{animation:quiver .12s linear infinite}
+.hearttile[data-r="vf"] .sq-vf{display:block}
+.hearttile[data-r="finevf"] .glove{animation:quiver .16s linear infinite}
+.hearttile[data-r="finevf"] .base{filter:saturate(.5) brightness(.85)}
+.hearttile[data-r="finevf"] .sq-fine{display:block}
+.hearttile[data-r="asys"] .base{filter:grayscale(1) brightness(.62)}
+.hearttile[data-r="asys"] .flat{display:block}
+.hearttile[data-r="pea"] .vent{fill:#a86fe0}
+.hearttile[data-r="pea"] .atr{fill:#8a52c4}
+.hearttile[data-r="pea"] .v-aorta{stroke:#b48be6}
+.hearttile[data-r="pea"] .pea1,.hearttile[data-r="pea"] .pea2,.hearttile[data-r="pea"] .nopulse{display:block}
+.hearttile[data-r="cpr"] .base{filter:grayscale(.8) brightness(.72)}
+.hearttile[data-r="cpr"] .flat,.hearttile[data-r="cpr"] .cprarr,.hearttile[data-r="cpr"] .cprarr2{display:block}
+.hearttile[data-r="cprdown"] .glove{animation:hbc .545s ease-out infinite}
+.hearttile[data-r="cprdown"] .cprarr,.hearttile[data-r="cprdown"] .cprarr2{display:block;animation:press .545s ease-out infinite}
+
   footer{border-top:1px solid var(--line);padding:12px 16px 12px;display:flex;flex-direction:column;gap:11px;background:rgba(6,13,10,.55)}
   .chips{display:flex;flex-wrap:wrap;gap:7px}
   .chip{appearance:none;cursor:pointer;font:inherit;font-size:12px;font-weight:700;letter-spacing:.02em;color:#8fb3a2;background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:999px;padding:7px 12px;transition:color .15s,border-color .15s,background .15s,box-shadow .15s}
@@ -150,6 +222,60 @@
       <div class="flash" id="flash"><span></span></div>
       <button type="button" class="cprhold" id="cprhold">🫀 HOLD FOR COMPRESSIONS</button>
       <button type="button" class="crexit" id="crexit">✕ Exit CPR</button>
+      <div class="tile hearttile" id="hearttile" data-r="sinus">
+      <div class="tlabel">HEART — THIS MODE</div>
+      <div class="hstage"><svg class="hart" viewBox="0 0 120 120" aria-hidden="true">
+      <defs>
+      <radialGradient id="hbG" cx="36%" cy="26%" r="90%"><stop offset="0" stop-color="#ff9d95"/><stop offset=".42" stop-color="#e04957"/><stop offset="1" stop-color="#96213a"/></radialGradient>
+      <linearGradient id="hbA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f28a8a"/><stop offset="1" stop-color="#bb3346"/></linearGradient>
+      <linearGradient id="hbV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#93b6e0"/><stop offset="1" stop-color="#517aae"/></linearGradient>
+      </defs>
+      <g class="glove">
+      <g class="base">
+      <path class="v-svc" d="M36 5 C32 15 30 26 32 37" fill="none" stroke="url(#hbV)" stroke-width="10" stroke-linecap="round"/>
+      <path class="v-ivc" d="M23 58 C17 64 14 72 15 81" fill="none" stroke="url(#hbV)" stroke-width="8" stroke-linecap="round"/>
+      <path class="v-br" d="M77 13 L73 3 M87 11 L87 2 M97 15 L101 5" fill="none" stroke="#cf4856" stroke-width="5.5" stroke-linecap="round"/>
+      <path class="v-aorta" d="M62 43 C60 24 68 12 82 11 C95 10 105 19 106 33" fill="none" stroke="url(#hbA)" stroke-width="13" stroke-linecap="round"/>
+      <path class="v-pa" d="M55 46 C51 30 41 20 30 18" fill="none" stroke="#7b9fd0" stroke-width="11" stroke-linecap="round"/>
+      <path class="v-pab" d="M30 18 C21 15 14 18 9 24 M30 18 C37 10 46 10 53 14" fill="none" stroke="#7b9fd0" stroke-width="7" stroke-linecap="round"/>
+      <path class="atr ra" d="M30 51 C22 42 22 30 32 25 C42 20 54 25 57 34 C59 41 55 48 48 50 C42 52 35 53 30 51 Z" fill="#b23242" stroke="#7a1f2e" stroke-width="1.2"/>
+      <path class="atr ra2" d="M50 40 C54 32 62 30 68 33 C65 40 60 45 54 47 C52 45 50 43 50 40 Z" fill="#bc3848" stroke="#7a1f2e" stroke-width="1"/>
+      <path class="atr la" d="M82 42 C82 31 92 25 101 29 C108 33 108 43 102 48 C96 52 86 51 82 42 Z" fill="#c73e4c" stroke="#7a1f2e" stroke-width="1.2"/>
+      <path class="vent" d="M28 54 C20 66 19 82 28 95 C35 105 41 111 47 114 C62 106 80 92 90 72 C96 60 96 50 90 44 C80 38 66 40 54 44 C44 46 34 49 28 54 Z" fill="url(#hbG)" stroke="#851f30" stroke-width="1.5"/>
+      <path class="groove" d="M60 46 C58 64 54 88 49 108" fill="none" stroke="#f0bf5c" stroke-width="5.5" stroke-linecap="round" opacity=".42"/>
+      <path class="coron" d="M60 47 C58 64 54 88 49 108"/>
+      <path class="coron" d="M57 62 C66 64 74 70 80 80"/>
+      <path class="coron" d="M54 78 C46 82 40 88 36 96"/>
+      <path class="coron" d="M58 47 C50 50 42 52 34 52 C30 52 26 54 23 57"/>
+      <ellipse class="shine" cx="38" cy="74" rx="10" ry="19" transform="rotate(14 38 74)" fill="#fff" opacity=".18"/>
+      </g>
+      <path class="part hourglass" d="M102 3 h14 v2.6 l-7 6.4 7 6.4 v2.6 h-14 v-2.6 l7 -6.4 -7 -6.4 z M104 6 l5 4.5 5 -4.5 M104 18 l5 -4.5 5 4.5" fill="none" stroke="#5cc8ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <path class="part ischemia" d="M62 60 C73 58 83 66 86 79 C84 93 74 103 62 109 C58 95 57 76 62 60 Z" fill="#2c1c55" stroke="#b688ff" stroke-width="1.6"/>
+      <circle class="part clot" cx="56.5" cy="71" r="4.4" fill="#190a10" stroke="#ff6b7a" stroke-width="1.6"/>
+      <path class="part sq-flutter" d="M14 46 L20 35 L26 47 L32 35 L38 47 L44 35 L50 47 L56 35 L62 47 L68 35 L74 47 L80 35 L86 47 L92 35 L98 47 L104 36" fill="none" stroke="#ff6ec7" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="part sq-afib" d="M18 46 C22 38 26 50 31 42 C36 35 40 50 45 43 C50 36 54 49 59 43 C64 38 68 46 72 40 C76 34 80 47 85 42 C90 37 94 47 100 43" fill="none" stroke="#ffb14d" stroke-width="2.6" stroke-linecap="round"/>
+      <path class="part sq-atach" d="M20 45 q4 -9 8 0 q4 -9 8 0 q4 -9 8 0 q4 -9 8 0 q4 -9 8 0" fill="none" stroke="#ffd0e6" stroke-width="2.6" stroke-linecap="round"/>
+      <path class="part sq-vt" d="M8 82 L20 62 L32 90 L44 58 L56 90 L68 58 L80 90 L92 62 L104 82" fill="none" stroke="#ffb03a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="part sq-vf" d="M6 78 C12 54 18 62 24 86 C30 58 36 66 42 90 C50 62 56 70 62 88 C68 62 76 58 82 82 C88 66 98 70 106 58" fill="none" stroke="#ffd2d8" stroke-width="3.4" stroke-linecap="round"/>
+      <path class="part sq-fine" d="M10 79 C20 69 28 69 36 79 C44 69 52 69 60 79 C68 69 76 69 84 79 C92 70 98 68 106 74" fill="none" stroke="#ffe3e7" stroke-width="3" stroke-linecap="round"/>
+      <path class="part sp sp1" d="M36 62 L24 84 L34 84 L27 104 L47 80 L36 80 L43 62 Z" fill="#ffe066"/>
+      <path class="part sp sp2" d="M60 72 L49 92 L58 92 L52 110 L70 88 L60 88 L66 72 Z" fill="#ffe066"/>
+      <path class="part sp sp3" d="M78 58 L67 77 L76 77 L70 94 L88 72 L78 72 L84 58 Z" fill="#ffe066"/>
+      <path class="part pea1" d="M18 42 l7 -6 -2 7 7 -2 -9 8 2 -7 -5 0z" fill="#ffe066"/>
+      <path class="part pea2" d="M98 40 l6 7 -7 -2 4 7 -9 -5 6 -2 -4 -5z" fill="#ffe066"/>
+      <path class="part fast" d="M6 62 h9 M4 70 h7 M8 54 h7" fill="none" stroke="#ffd98a" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
+      <path class="part fastr" d="M114 58 h-9 M116 66 h-7 M112 50 h-7" fill="none" stroke="#ffd98a" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
+      <path class="part fastmore" d="M2 46 h9 M0 78 h9" fill="none" stroke="#ffd98a" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
+      <path class="part fastmorer" d="M118 42 h-9 M120 74 h-9" fill="none" stroke="#ffd98a" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
+      <circle class="part ring" cx="58" cy="74" r="52" fill="none" stroke="var(--trace,#ffcc57)" stroke-width="2.4" stroke-dasharray="7 6" opacity=".8"/>
+      <path class="part flat" d="M4 116 H116" fill="none" stroke="#ff5b6b" stroke-width="2.6" stroke-linecap="round"/>
+      <path class="part cprarr" d="M62 1 V15 M53 7 L62 16 L71 7" fill="none" stroke="#ffd98a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="part cprarr2" d="M62 119 V105 M53 113 L62 104 L71 113" fill="none" stroke="#ffd98a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/>
+      <g class="part nopulse"><circle cx="101" cy="99" r="12" fill="#1b0d14" stroke="#ff6b7a" stroke-width="2"/><path d="M93 107 L109 91" stroke="#ff6b7a" stroke-width="2.6" stroke-linecap="round"/><path d="M94 99 h3 l2 -5 3 10 2 -5 h3" fill="none" stroke="#ffb7c0" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></g>
+      <g class="part fusemark"><path d="M4 28 l14 10 -14 10" fill="none" stroke="#c08cff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M116 28 l-14 10 14 10" fill="none" stroke="#c08cff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+      </g>
+      </svg><div class="hcap" id="heartcap">Normal heart — steady squeeze, good fill, strong pulse.</div></div>
+      </div>
     </section>
 
     <aside class="side">
@@ -332,6 +458,8 @@
   const spo2Tile = $('#spo2tile');
   const hrCard = $('#hrcard');
   const heartSvg = $('#heart');
+  const heartTile = $('#hearttile');
+  const heartCap = $('#heartcap');
   const bpmSlider = $('#bpm');
   const bpmVal = $('#bpmval');
   const pauseBtn = $('#pause');
@@ -941,6 +1069,8 @@
     setText(prEl, 'pr', R.pr);
     spo2Tile.classList.toggle('bad', R.spo2 != null && R.spo2 < 90 && shockT <= 0);
     spo2Tile.classList.toggle('warn', R.spo2 != null && R.spo2 >= 90 && R.spo2 < 96 && shockT <= 0);
+    const beatT = (60 / Math.max(30, bpm || 72)).toFixed(3) + 's';
+    if (domCache.beatT !== beatT) { domCache.beatT = beatT; heartTile.style.setProperty('--beat', beatT); }
     hrCard.classList.toggle('flat', flat);
   }
 
@@ -996,6 +1126,7 @@
     setPatientFrom(cprDown ? CPR_PATIENT.comp : CPR_PATIENT.idle);
     cprHoldBtn.classList.toggle('down', cprDown);
     cprHoldBtn.textContent = cprDown ? '🫀 COMPRESSIONS — KEEP HOLDING' : '🫀 HOLD FOR COMPRESSIONS';
+    applyHeartUI(cprDown ? 'cprdown' : 'cpr');
   }
 
   function startCprHold() {
@@ -1055,11 +1186,45 @@
     }
   }
 
+  // How the heart itself looks in each rhythm — drives the HEART tile picture + caption
+  const HEART_INFO = {
+    sinus:    { cap: 'Normal heart — steady squeeze, good fill, strong pulse.', tone: 'ok' },
+    brady:    { cap: 'Slow but steady — fills well between beats.', tone: 'ok' },
+    tachy:    { cap: 'Fast, strong squeeze — little time to fill.', tone: 'warn' },
+    svt:      { cap: 'Racing — the chambers barely refill before the next beat.', tone: 'warn' },
+    atach:    { cap: 'Atria racing; ventricles follow at a gallop.', tone: 'warn' },
+    aflutter: { cap: 'Atria flutter ~300/min; the ventricles march at 2:1.', tone: 'warn' },
+    afib:     { cap: 'Atria quiver irregularly — no organised squeeze.', tone: 'warn' },
+    fuse:     { cap: 'Atria and ventricles squeeze at the same instant — poor fill.', tone: 'bad' },
+    stemi:    { cap: 'Blocked coronary — front wall starved, ST lifted.', tone: 'bad' },
+    pvc:      { cap: 'Normal beats with an early extra thump from the ventricle.', tone: 'warn' },
+    couplet:  { cap: 'One sinus beat, then two wide beats, then a pause.', tone: 'warn' },
+    triplet:  { cap: 'Two sinus beats, then three wide beats, then a pause.', tone: 'warn' },
+    vt:       { cap: 'Ventricles racing — fast, wide, barely a pulse.', tone: 'bad' },
+    vf:       { cap: 'Coarse quiver — wriggling, pumping nothing.', tone: 'bad' },
+    finevf:   { cap: 'Fine wobble — almost spent.', tone: 'bad' },
+    asys:     { cap: 'Still. No electrical activity, no pulse.', tone: 'bad' },
+    pea:      { cap: 'Beating electrically — but pumping no blood.', tone: 'bad' },
+    cpr:      { cap: 'No beat — hands press the heart between spine and sternum.', tone: 'bad' },
+    cprdown:  { cap: 'Compressing — blood is pushed out with every press.', tone: 'warn' },
+  };
+
+  function applyHeartUI(key) {
+    const info = HEART_INFO[key] || HEART_INFO.sinus;
+    if (!heartTile) return;
+    heartTile.dataset.r = key;
+    heartCap.textContent = info.cap;
+    heartTile.classList.remove('warn', 'bad');
+    if (info.tone === 'warn') heartTile.classList.add('warn');
+    if (info.tone === 'bad') heartTile.classList.add('bad');
+  }
+
   function applyRhythmUI(name) {
     const R = RHYTHMS[name];
     traceColor = R.color;
     document.documentElement.style.setProperty('--trace', traceColor);
     statusEl.textContent = R.name;
+    applyHeartUI(cprMode ? 'cpr' : name);
     updatePatientUI(name);
     statusEl.classList.toggle('alert', !!R.alert);
     if (R.alert) {
@@ -1370,6 +1535,7 @@
   statusEl.textContent = initR.name;
   chipEls.sinus.classList.add('active');
   applyRhythmUI('sinus');
+  applyHeartUI('sinus');
   progT = PROGRESS.sinus ? 5 + Math.random() * 7 : 0;
   prefill();
   fit();
@@ -1391,7 +1557,7 @@
   // tiny test hook
   window.__ecg = {
     state: () => ({
-      rhythm, bpm, shownHr, paused, cprMode, cprDown, cprComp, cprRoscChance: CPR_ROSC_CHANCE, soundOn, shockT, postShock, shockKind: shockOutcome ? shockOutcome.kind : null, shockTo: shockOutcome ? (shockOutcome.to || null) : null, progT: Math.round(progT * 100) / 100, next: PROGRESS[rhythm] || null, patient: PATIENT_INFO[rhythm] || null,
+      rhythm, heart: heartTile ? heartTile.dataset.r : null, heartCap: heartCap ? heartCap.textContent : null, bpm, shownHr, paused, cprMode, cprDown, cprComp, cprRoscChance: CPR_ROSC_CHANCE, soundOn, shockT, postShock, shockKind: shockOutcome ? shockOutcome.kind : null, shockTo: shockOutcome ? (shockOutcome.to || null) : null, progT: Math.round(progT * 100) / 100, next: PROGRESS[rhythm] || null, patient: PATIENT_INFO[rhythm] || null,
       beats: beats.length, samples: samples.length, simT,
     }),
     setRhythm, doShock, togglePause, setCprMode, startCprHold, endCprHold, cprRosc,
